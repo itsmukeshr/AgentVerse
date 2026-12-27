@@ -1,10 +1,28 @@
 import axios from 'axios'
+import { supabase } from './supabaseClient'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || ''
 
 export const api = axios.create({
   baseURL,
   timeout: 120000,
+})
+
+// Automatically attach the verified Supabase session access token on every API request.
+api.interceptors.request.use(async (config) => {
+  if (supabase) {
+    try {
+      const { data } = await supabase.auth.getSession()
+      const token = data?.session?.access_token
+      if (token) {
+        config.headers = config.headers || {}
+        config.headers.Authorization = `Bearer ${token}`
+      }
+    } catch {
+      // Let backend return 401 cleanly if session cannot be read.
+    }
+  }
+  return config
 })
 
 export function extractErrorMessage(err) {
@@ -22,6 +40,20 @@ export const getHealth = () => api.get('/api/health').then((r) => r.data)
 export const getDashboardStats = () => api.get('/api/dashboard/stats').then((r) => r.data)
 export const getSettings = () => api.get('/api/settings').then((r) => r.data)
 export const updateSettings = (payload) => api.put('/api/settings', payload).then((r) => r.data)
+
+// Auth / Profile (trusted backend verification)
+export const getMe = () => api.get('/api/auth/me').then((r) => r.data)
+export const updateMyProfile = (full_name) =>
+  api.put('/api/auth/profile', { full_name }).then((r) => r.data)
+
+// Admin Portal
+export const getAdminOverview = () => api.get('/api/admin/overview').then((r) => r.data)
+export const listAdminUsers = () => api.get('/api/admin/users').then((r) => r.data)
+export const updateAdminUserRole = (userId, role) =>
+  api.patch(`/api/admin/users/${userId}/role`, { role }).then((r) => r.data)
+export const updateAdminUserStatus = (userId, is_active) =>
+  api.patch(`/api/admin/users/${userId}/status`, { is_active }).then((r) => r.data)
+export const getAdminErrors = () => api.get('/api/admin/errors').then((r) => r.data)
 
 // Documents
 export const listDocuments = () => api.get('/api/documents').then((r) => r.data)
@@ -54,8 +86,19 @@ export const getAgentStatus = (taskId) => api.get(`/api/agents/status/${taskId}`
 export const listAgentHistory = () => api.get('/api/agents/history').then((r) => r.data)
 export const getWorkflowDefinition = () => api.get('/api/agents/workflow').then((r) => r.data)
 
-// Reports
+// Reports (authenticated PDF download via Blob so Authorization header is included)
 export const generateReport = (payload) => api.post('/api/reports/generate', payload).then((r) => r.data)
 export const listReports = () => api.get('/api/reports').then((r) => r.data)
 export const deleteReport = (id) => api.delete(`/api/reports/${id}`).then((r) => r.data)
-export const getReportDownloadUrl = (id) => `${baseURL}/api/reports/${id}/download`
+
+export async function downloadReportPdf(reportId, fallbackTitle = 'agentverse-report') {
+  const response = await api.get(`/api/reports/${reportId}/download`, { responseType: 'blob' })
+  const blobUrl = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }))
+  const link = document.createElement('a')
+  link.href = blobUrl
+  link.setAttribute('download', `${fallbackTitle.replace(/[^a-zA-Z0-9_-]+/g, '_')}.pdf`)
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(blobUrl)
+}

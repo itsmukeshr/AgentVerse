@@ -24,7 +24,12 @@ class Settings(BaseSettings):
 
     # App metadata
     app_name: str = "AgentVerse API"
-    app_version: str = "1.0.0"
+    app_version: str = "2.0.0"
+
+    # Supabase Auth & PostgreSQL (server-side only; NEVER expose secret key to frontend)
+    supabase_url: str = Field(default="", alias="SUPABASE_URL")
+    supabase_publishable_key: str = Field(default="", alias="SUPABASE_PUBLISHABLE_KEY")
+    supabase_secret_key: str = Field(default="", alias="SUPABASE_SECRET_KEY")
 
     # Gemini LLM
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
@@ -98,6 +103,17 @@ class Settings(BaseSettings):
     def gemini_configured(self) -> bool:
         key = (self.gemini_api_key or "").strip()
         return bool(key) and key != "your_gemini_api_key_here"
+
+    @property
+    def supabase_configured(self) -> bool:
+        url = (self.supabase_url or "").strip()
+        key = (self.supabase_secret_key or "").strip()
+        return (
+            bool(url)
+            and "your-project-ref" not in url
+            and bool(key)
+            and key != "sb_secret_your_key_here"
+        )
 
     def ensure_directories(self) -> None:
         self.data_path.mkdir(parents=True, exist_ok=True)

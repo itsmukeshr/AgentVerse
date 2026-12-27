@@ -178,6 +178,7 @@ class AgentNodes:
             document_ids=state.get("document_ids"),
             score_threshold=0.12,
             enable_reranking=True,
+            user_id=state.get("user_id"),
         )
         citations = build_citations(chunks)
         llm_used = bool(state.get("llm_used", False))

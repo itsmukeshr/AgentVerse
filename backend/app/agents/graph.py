@@ -92,6 +92,7 @@ class MultiAgentOrchestrator:
         include_report: bool = False,
         allow_general_knowledge: bool = False,
         max_retries: Optional[int] = None,
+        user_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         tid = task_id or uuid.uuid4().hex
         created_at = utc_now_iso()
@@ -99,6 +100,7 @@ class MultiAgentOrchestrator:
 
         initial_state: AgentState = {
             "task_id": tid,
+            "user_id": user_id,
             "task": task,
             "document_ids": document_ids,
             "top_k": top_k,
@@ -115,6 +117,7 @@ class MultiAgentOrchestrator:
             elapsed = (time.perf_counter() - started) * 1000.0
             return {
                 "task_id": tid,
+                "user_id": user_id or "",
                 "task": task,
                 "task_type": final_state.get("task_type", "research"),
                 "status": "completed",
@@ -138,6 +141,7 @@ class MultiAgentOrchestrator:
             logger.exception("Multi-agent workflow failed task_id=%s", tid[:8])
             return {
                 "task_id": tid,
+                "user_id": user_id or "",
                 "task": task,
                 "task_type": "research",
                 "status": "failed",

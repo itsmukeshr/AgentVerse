@@ -1,9 +1,10 @@
-"""Health, dashboard evaluation stats, and safe runtime settings endpoints."""
+"""Health, user-scoped dashboard evaluation stats, and runtime settings endpoints."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
+from app.api.auth_deps import get_current_user, require_admin
 from app.api.deps import AppContainer, get_container
 from app.models.schemas import (
     DashboardStatsResponse,
@@ -11,6 +12,7 @@ from app.models.schemas import (
     RuntimeSettingsUpdate,
     RuntimeSettingsView,
 )
+from app.services.supabase_auth_service import AuthenticatedUser
 
 router = APIRouter(prefix="/api", tags=["System"])
 
@@ -37,17 +39,27 @@ def health_check(container: AppContainer = Depends(get_container)):
 
 
 @router.get("/dashboard/stats", response_model=DashboardStatsResponse)
-def dashboard_stats(container: AppContainer = Depends(get_container)):
-    return DashboardStatsResponse(**container.evaluation_service.get_dashboard_stats())
+def dashboard_stats(
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
+    return DashboardStatsResponse(**container.evaluation_service.get_dashboard_stats(user_id=user.id))
 
 
 @router.get("/settings", response_model=RuntimeSettingsView)
-def get_settings_view(container: AppContainer = Depends(get_container)):
+def get_settings_view(
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
     return RuntimeSettingsView(**container.effective_settings())
 
 
 @router.put("/settings", response_model=RuntimeSettingsView)
-def update_settings(payload: RuntimeSettingsUpdate, container: AppContainer = Depends(get_container)):
+def update_settings(
+    payload: RuntimeSettingsUpdate,
+    admin: AuthenticatedUser = Depends(require_admin),
+    container: AppContainer = Depends(get_container),
+):
     updates = payload.model_dump(exclude_none=True)
     if updates:
         container.db.set_settings_overrides(updates)

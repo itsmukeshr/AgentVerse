@@ -1,4 +1,4 @@
-"""RAG chat, sources, conversation history, and answer feedback endpoints."""
+"""User-scoped RAG chat, sources, conversation history, and answer feedback endpoints."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.api.auth_deps import get_current_user
 from app.api.deps import AppContainer, get_container
 from app.database.sqlite_db import utc_now_iso
 from app.models.schemas import (
@@ -15,18 +16,23 @@ from app.models.schemas import (
     RAGQueryRequest,
     RAGQueryResponse,
 )
+from app.services.supabase_auth_service import AuthenticatedUser
 
 router = APIRouter(prefix="/api/rag", tags=["RAG"])
 
 
 @router.post("/query", response_model=RAGQueryResponse)
-def rag_query(payload: RAGQueryRequest, container: AppContainer = Depends(get_container)):
+def rag_query(
+    payload: RAGQueryRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
     eff = container.effective_settings()
     conv_id = payload.conversation_id
     history = []
 
     if conv_id:
-        existing_conv = container.db.get_conversation(conv_id)
+        existing_conv = container.db.get_conversation(conv_id, user_id=user.id)
         if not existing_conv:
             raise HTTPException(status_code=404, detail="Conversation not found.")
         history = [{"role": m["role"], "content": m["content"]} for m in existing_conv["messages"]]
@@ -34,7 +40,7 @@ def rag_query(payload: RAGQueryRequest, container: AppContainer = Depends(get_co
         title = payload.query.strip()[:60]
         if len(payload.query.strip()) > 60:
             title += "..."
-        conv = container.db.create_conversation(title=title)
+        conv = container.db.create_conversation(title=title, user_id=user.id)
         conv_id = conv["id"]
 
     result = container.rag_pipeline.run(
@@ -53,11 +59,13 @@ def rag_query(payload: RAGQueryRequest, container: AppContainer = Depends(get_co
         ),
         allow_general_knowledge=payload.allow_general_knowledge,
         history=history,
+        user_id=user.id,
     )
 
     now = utc_now_iso()
     query_id = container.db.log_query(
         {
+            "user_id": user.id,
             "conversation_id": conv_id,
             "query": payload.query,
             "answer": result["answer"],
@@ -92,11 +100,15 @@ def rag_query(payload: RAGQueryRequest, container: AppContainer = Depends(get_co
 
 
 @router.get("/sources")
-def list_rag_sources(container: AppContainer = Depends(get_container)):
-    docs = [d for d in container.db.list_documents() if d["status"] == "ready"]
+def list_rag_sources(
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
+    docs = [d for d in container.db.list_documents(user_id=user.id) if d["status"] == "ready"]
+    total_chunks = sum(int(d.get("chunk_count", 0)) for d in docs)
     return {
         "total_sources": len(docs),
-        "total_chunks": container.vectorstore.count(),
+        "total_chunks": total_chunks,
         "sources": [
             {
                 "id": d["id"],
@@ -112,32 +124,48 @@ def list_rag_sources(container: AppContainer = Depends(get_container)):
 
 
 @router.get("/conversations", response_model=List[ConversationSummary])
-def list_conversations(container: AppContainer = Depends(get_container)):
-    return [ConversationSummary(**c) for c in container.db.list_conversations()]
+def list_conversations(
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
+    return [ConversationSummary(**c) for c in container.db.list_conversations(user_id=user.id)]
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetail)
-def get_conversation(conversation_id: str, container: AppContainer = Depends(get_container)):
-    conv = container.db.get_conversation(conversation_id)
+def get_conversation(
+    conversation_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
+    conv = container.db.get_conversation(conversation_id, user_id=user.id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return ConversationDetail(**conv)
 
 
 @router.delete("/conversations/{conversation_id}")
-def delete_conversation(conversation_id: str, container: AppContainer = Depends(get_container)):
-    deleted = container.db.delete_conversation(conversation_id)
+def delete_conversation(
+    conversation_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
+    deleted = container.db.delete_conversation(conversation_id, user_id=user.id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return {"deleted": True, "conversation_id": conversation_id}
 
 
 @router.post("/feedback")
-def submit_feedback(payload: FeedbackRequest, container: AppContainer = Depends(get_container)):
+def submit_feedback(
+    payload: FeedbackRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
     updated = container.db.set_query_feedback(
         query_id=payload.query_id,
         rating=payload.rating,
         comment=payload.comment,
+        user_id=user.id,
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Query log not found.")

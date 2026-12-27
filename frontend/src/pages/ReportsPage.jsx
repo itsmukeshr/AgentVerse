@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Download, FileBarChart2, Loader2, Plus, Trash2 } from 'lucide-react'
 import {
   deleteReport,
+  downloadReportPdf,
   extractErrorMessage,
   generateReport,
-  getReportDownloadUrl,
   listDocuments,
   listReports,
 } from '../services/api'
@@ -209,14 +209,17 @@ export default function ReportsPage() {
                     <p className="mt-0.5 text-xs text-slate-400">{activeReport.topic}</p>
                   </div>
                   {activeReport.pdf_available && (
-                    <a
-                      href={getReportDownloadUrl(activeReport.id)}
-                      target="_blank"
-                      rel="noreferrer"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadReportPdf(activeReport.id, activeReport.title).catch((err) =>
+                          setError(extractErrorMessage(err))
+                        )
+                      }
                       className="av-btn-primary py-2 text-xs"
                     >
                       <Download className="h-4 w-4" /> Export PDF
-                    </a>
+                    </button>
                   )}
                 </div>
 

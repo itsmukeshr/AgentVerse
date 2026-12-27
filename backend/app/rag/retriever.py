@@ -24,6 +24,7 @@ class RAGRetriever:
         score_threshold: float = 0.20,
         enable_reranking: bool = True,
         metadata_filter: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         if not query or not query.strip():
             return []
@@ -39,6 +40,7 @@ class RAGRetriever:
             top_k=fetch_k,
             document_ids=document_ids,
             metadata_filter=metadata_filter,
+            user_id=user_id,
         )
         if not candidates:
             return []

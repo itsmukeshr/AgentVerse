@@ -1,4 +1,4 @@
-"""SQLite persistence for documents, conversations, queries, agent runs, reports, and settings."""
+"""SQLite persistence strictly scoped per authenticated user_id + system admin metrics."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def utc_now_iso() -> str:
 
 
 class SQLiteDatabase:
-    """Thread-safe SQLite manager using standard library sqlite3."""
+    """Thread-safe SQLite manager with strict per-user ownership isolation."""
 
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)
@@ -40,12 +40,18 @@ class SQLiteDatabase:
         finally:
             conn.close()
 
+    def _ensure_column(self, conn: sqlite3.Connection, table: str, col: str, ddl: str) -> None:
+        existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+        if col not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl};")
+
     def init_schema(self) -> None:
         with self._lock, self.connect() as conn:
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS documents (
                     id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
                     filename TEXT NOT NULL,
                     stored_path TEXT NOT NULL,
                     file_type TEXT NOT NULL,
@@ -64,6 +70,7 @@ class SQLiteDatabase:
 
                 CREATE TABLE IF NOT EXISTS conversations (
                     id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
                     title TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -84,6 +91,7 @@ class SQLiteDatabase:
 
                 CREATE TABLE IF NOT EXISTS query_logs (
                     id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
                     conversation_id TEXT,
                     query TEXT NOT NULL,
                     answer TEXT NOT NULL,
@@ -101,6 +109,7 @@ class SQLiteDatabase:
 
                 CREATE TABLE IF NOT EXISTS agent_runs (
                     task_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
                     task TEXT NOT NULL,
                     task_type TEXT DEFAULT 'general_research',
                     status TEXT NOT NULL,
@@ -122,6 +131,7 @@ class SQLiteDatabase:
 
                 CREATE TABLE IF NOT EXISTS reports (
                     id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
                     title TEXT NOT NULL,
                     topic TEXT NOT NULL,
                     content_markdown TEXT NOT NULL,
@@ -137,8 +147,20 @@ class SQLiteDatabase:
                     value TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS system_errors (
+                    id TEXT PRIMARY KEY,
+                    path TEXT NOT NULL,
+                    error_type TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
+            # Safe migration for pre-auth AgentVerse databases
+            for table in ("documents", "conversations", "query_logs", "agent_runs", "reports"):
+                self._ensure_column(conn, table, "user_id", "TEXT NOT NULL DEFAULT ''")
+                conn.execute(f"CREATE INDEX IF NOT EXISTS idx_{table}_user_id ON {table}(user_id);")
 
     def ping(self) -> bool:
         try:
@@ -148,12 +170,30 @@ class SQLiteDatabase:
         except Exception:
             return False
 
+    # ---------- System Errors (for Admin Monitoring; never logs document contents) ----------
+
+    def record_error(self, path: str, error_type: str, message: str) -> None:
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                "INSERT INTO system_errors (id, path, error_type, message, created_at) VALUES (?, ?, ?, ?, ?)",
+                (uuid.uuid4().hex, path[:200], error_type[:120], message[:400], utc_now_iso()),
+            )
+
+    def list_recent_errors(self, limit: int = 20) -> List[Dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM system_errors ORDER BY created_at DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
     # ---------- Documents ----------
 
     def insert_document(self, doc: Dict[str, Any]) -> Dict[str, Any]:
         now = utc_now_iso()
         record = {
             "id": doc.get("id") or uuid.uuid4().hex,
+            "user_id": str(doc.get("user_id") or ""),
             "filename": doc["filename"],
             "stored_path": doc["stored_path"],
             "file_type": doc["file_type"],
@@ -173,11 +213,11 @@ class SQLiteDatabase:
             conn.execute(
                 """
                 INSERT INTO documents (
-                    id, filename, stored_path, file_type, file_size_bytes,
+                    id, user_id, filename, stored_path, file_type, file_size_bytes,
                     page_count, chunk_count, char_count, status, error_message,
                     injection_warnings, chunk_size, chunk_overlap, created_at, updated_at
                 ) VALUES (
-                    :id, :filename, :stored_path, :file_type, :file_size_bytes,
+                    :id, :user_id, :filename, :stored_path, :file_type, :file_size_bytes,
                     :page_count, :chunk_count, :char_count, :status, :error_message,
                     :injection_warnings, :chunk_size, :chunk_overlap, :created_at, :updated_at
                 )
@@ -201,40 +241,76 @@ class SQLiteDatabase:
             conn.execute(f"UPDATE documents SET {assignments} WHERE id = :id", updates)
         return self.get_document(doc_id)
 
-    def get_document(self, doc_id: str) -> Optional[Dict[str, Any]]:
+    def get_document(self, doc_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
-            row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+            if user_id is not None:
+                row = conn.execute(
+                    "SELECT * FROM documents WHERE id = ? AND user_id = ?",
+                    (doc_id, user_id),
+                ).fetchone()
+            else:
+                row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
         return dict(row) if row else None
 
-    def list_documents(self) -> List[Dict[str, Any]]:
+    def list_documents(self, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
         with self.connect() as conn:
-            rows = conn.execute("SELECT * FROM documents ORDER BY created_at DESC").fetchall()
+            if user_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM documents WHERE user_id = ? ORDER BY created_at DESC",
+                    (user_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM documents ORDER BY created_at DESC").fetchall()
         return [dict(r) for r in rows]
 
-    def delete_document(self, doc_id: str) -> Optional[Dict[str, Any]]:
-        existing = self.get_document(doc_id)
+    def delete_document(self, doc_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        existing = self.get_document(doc_id, user_id=user_id)
         if not existing:
             return None
         with self._lock, self.connect() as conn:
-            conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
+            if user_id is not None:
+                conn.execute("DELETE FROM documents WHERE id = ? AND user_id = ?", (doc_id, user_id))
+            else:
+                conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
         return existing
 
     # ---------- Conversations & Messages ----------
 
-    def create_conversation(self, title: str, conversation_id: Optional[str] = None) -> Dict[str, Any]:
+    def create_conversation(
+        self,
+        title: str,
+        user_id: str = "",
+        conversation_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         now = utc_now_iso()
         cid = conversation_id or uuid.uuid4().hex
         safe_title = (title or "New Conversation").strip()[:120]
         with self._lock, self.connect() as conn:
             conn.execute(
-                "INSERT INTO conversations (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)",
-                (cid, safe_title, now, now),
+                "INSERT INTO conversations (id, user_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (cid, user_id, safe_title, now, now),
             )
-        return {"id": cid, "title": safe_title, "message_count": 0, "created_at": now, "updated_at": now}
+        return {
+            "id": cid,
+            "user_id": user_id,
+            "title": safe_title,
+            "message_count": 0,
+            "created_at": now,
+            "updated_at": now,
+        }
 
-    def get_conversation(self, conversation_id: str) -> Optional[Dict[str, Any]]:
+    def get_conversation(self, conversation_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
-            row = conn.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
+            if user_id is not None:
+                row = conn.execute(
+                    "SELECT * FROM conversations WHERE id = ? AND user_id = ?",
+                    (conversation_id, user_id),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT * FROM conversations WHERE id = ?",
+                    (conversation_id,),
+                ).fetchone()
             if not row:
                 return None
             msgs = conn.execute(
@@ -258,22 +334,41 @@ class SQLiteDatabase:
         ]
         return result
 
-    def list_conversations(self) -> List[Dict[str, Any]]:
+    def list_conversations(self, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
         with self.connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT c.*, COUNT(m.id) AS message_count
-                FROM conversations c
-                LEFT JOIN messages m ON m.conversation_id = c.id
-                GROUP BY c.id
-                ORDER BY c.updated_at DESC
-                """
-            ).fetchall()
+            if user_id is not None:
+                rows = conn.execute(
+                    """
+                    SELECT c.*, COUNT(m.id) AS message_count
+                    FROM conversations c
+                    LEFT JOIN messages m ON m.conversation_id = c.id
+                    WHERE c.user_id = ?
+                    GROUP BY c.id
+                    ORDER BY c.updated_at DESC
+                    """,
+                    (user_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT c.*, COUNT(m.id) AS message_count
+                    FROM conversations c
+                    LEFT JOIN messages m ON m.conversation_id = c.id
+                    GROUP BY c.id
+                    ORDER BY c.updated_at DESC
+                    """
+                ).fetchall()
         return [dict(r) for r in rows]
 
-    def delete_conversation(self, conversation_id: str) -> bool:
+    def delete_conversation(self, conversation_id: str, user_id: Optional[str] = None) -> bool:
         with self._lock, self.connect() as conn:
-            cur = conn.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
+            if user_id is not None:
+                cur = conn.execute(
+                    "DELETE FROM conversations WHERE id = ? AND user_id = ?",
+                    (conversation_id, user_id),
+                )
+            else:
+                cur = conn.execute("DELETE FROM conversations WHERE id = ?", (conversation_id,))
         return cur.rowcount > 0
 
     def add_message(
@@ -330,13 +425,14 @@ class SQLiteDatabase:
             conn.execute(
                 """
                 INSERT INTO query_logs (
-                    id, conversation_id, query, answer, mode, sufficient_context,
+                    id, user_id, conversation_id, query, answer, mode, sufficient_context,
                     llm_used, retrieved_count, context_relevance, answer_faithfulness,
                     latency_ms, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     qid,
+                    str(entry.get("user_id") or ""),
                     entry.get("conversation_id"),
                     entry["query"],
                     entry["answer"],
@@ -352,20 +448,38 @@ class SQLiteDatabase:
             )
         return qid
 
-    def set_query_feedback(self, query_id: str, rating: str, comment: Optional[str] = None) -> bool:
+    def set_query_feedback(
+        self,
+        query_id: str,
+        rating: str,
+        comment: Optional[str] = None,
+        user_id: Optional[str] = None,
+    ) -> bool:
         with self._lock, self.connect() as conn:
-            cur = conn.execute(
-                "UPDATE query_logs SET feedback = ?, feedback_comment = ? WHERE id = ?",
-                (rating, comment, query_id),
-            )
+            if user_id is not None:
+                cur = conn.execute(
+                    "UPDATE query_logs SET feedback = ?, feedback_comment = ? WHERE id = ? AND user_id = ?",
+                    (rating, comment, query_id, user_id),
+                )
+            else:
+                cur = conn.execute(
+                    "UPDATE query_logs SET feedback = ?, feedback_comment = ? WHERE id = ?",
+                    (rating, comment, query_id),
+                )
         return cur.rowcount > 0
 
-    def list_query_logs(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def list_query_logs(self, user_id: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
         with self.connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM query_logs ORDER BY created_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            if user_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM query_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+                    (user_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM query_logs ORDER BY created_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
         return [dict(r) for r in rows]
 
     # ---------- Agent Runs ----------
@@ -375,11 +489,11 @@ class SQLiteDatabase:
             conn.execute(
                 """
                 INSERT INTO agent_runs (
-                    task_id, task, task_type, status, route_json, final_answer,
+                    task_id, user_id, task, task_type, status, route_json, final_answer,
                     research_notes, analysis_notes, report_markdown, verification_json,
                     citations_json, retrieved_chunks_json, steps_json, error,
                     total_latency_ms, llm_used, created_at, completed_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(task_id) DO UPDATE SET
                     task_type = excluded.task_type,
                     status = excluded.status,
@@ -399,6 +513,7 @@ class SQLiteDatabase:
                 """,
                 (
                     run["task_id"],
+                    str(run.get("user_id") or ""),
                     run["task"],
                     run.get("task_type", "general_research"),
                     run["status"],
@@ -423,6 +538,7 @@ class SQLiteDatabase:
     def _deserialize_agent_run(self, row: sqlite3.Row) -> Dict[str, Any]:
         return {
             "task_id": row["task_id"],
+            "user_id": row["user_id"],
             "task": row["task"],
             "task_type": row["task_type"],
             "status": row["status"],
@@ -442,17 +558,29 @@ class SQLiteDatabase:
             "completed_at": row["completed_at"],
         }
 
-    def get_agent_run(self, task_id: str) -> Optional[Dict[str, Any]]:
+    def get_agent_run(self, task_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
-            row = conn.execute("SELECT * FROM agent_runs WHERE task_id = ?", (task_id,)).fetchone()
+            if user_id is not None:
+                row = conn.execute(
+                    "SELECT * FROM agent_runs WHERE task_id = ? AND user_id = ?",
+                    (task_id, user_id),
+                ).fetchone()
+            else:
+                row = conn.execute("SELECT * FROM agent_runs WHERE task_id = ?", (task_id,)).fetchone()
         return self._deserialize_agent_run(row) if row else None
 
-    def list_agent_runs(self, limit: int = 25) -> List[Dict[str, Any]]:
+    def list_agent_runs(self, user_id: Optional[str] = None, limit: int = 25) -> List[Dict[str, Any]]:
         with self.connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM agent_runs ORDER BY created_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            if user_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM agent_runs WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+                    (user_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM agent_runs ORDER BY created_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
         return [self._deserialize_agent_run(r) for r in rows]
 
     # ---------- Reports ----------
@@ -464,12 +592,13 @@ class SQLiteDatabase:
             conn.execute(
                 """
                 INSERT INTO reports (
-                    id, title, topic, content_markdown, citations_json,
+                    id, user_id, title, topic, content_markdown, citations_json,
                     document_ids_json, pdf_path, llm_used, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     rid,
+                    str(report.get("user_id") or ""),
                     report["title"],
                     report["topic"],
                     report["content_markdown"],
@@ -486,6 +615,7 @@ class SQLiteDatabase:
         pdf_path = row["pdf_path"]
         return {
             "id": row["id"],
+            "user_id": row["user_id"],
             "title": row["title"],
             "topic": row["topic"],
             "content_markdown": row["content_markdown"],
@@ -497,25 +627,40 @@ class SQLiteDatabase:
             "created_at": row["created_at"],
         }
 
-    def get_report(self, report_id: str) -> Optional[Dict[str, Any]]:
+    def get_report(self, report_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         with self.connect() as conn:
-            row = conn.execute("SELECT * FROM reports WHERE id = ?", (report_id,)).fetchone()
+            if user_id is not None:
+                row = conn.execute(
+                    "SELECT * FROM reports WHERE id = ? AND user_id = ?",
+                    (report_id, user_id),
+                ).fetchone()
+            else:
+                row = conn.execute("SELECT * FROM reports WHERE id = ?", (report_id,)).fetchone()
         return self._deserialize_report(row) if row else None
 
-    def list_reports(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def list_reports(self, user_id: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
         with self.connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM reports ORDER BY created_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            if user_id is not None:
+                rows = conn.execute(
+                    "SELECT * FROM reports WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+                    (user_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM reports ORDER BY created_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
         return [self._deserialize_report(r) for r in rows]
 
-    def delete_report(self, report_id: str) -> Optional[Dict[str, Any]]:
-        existing = self.get_report(report_id)
+    def delete_report(self, report_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        existing = self.get_report(report_id, user_id=user_id)
         if not existing:
             return None
         with self._lock, self.connect() as conn:
-            conn.execute("DELETE FROM reports WHERE id = ?", (report_id,))
+            if user_id is not None:
+                conn.execute("DELETE FROM reports WHERE id = ? AND user_id = ?", (report_id, user_id))
+            else:
+                conn.execute("DELETE FROM reports WHERE id = ?", (report_id,))
         return existing
 
     # ---------- App Settings ----------
@@ -547,22 +692,30 @@ class SQLiteDatabase:
                 )
         return self.get_settings_overrides()
 
-    # ---------- Aggregate Metrics ----------
+    # ---------- Per-User Dashboard Metrics ----------
 
-    def get_dashboard_aggregates(self) -> Dict[str, Any]:
+    def get_dashboard_aggregates(self, user_id: Optional[str] = None) -> Dict[str, Any]:
         with self.connect() as conn:
+            if user_id is not None:
+                params = (user_id,)
+                where = "WHERE user_id = ?"
+            else:
+                params = ()
+                where = ""
+
             doc_row = conn.execute(
-                """
+                f"""
                 SELECT
                     COUNT(*) AS total,
                     SUM(CASE WHEN status = 'ready' THEN 1 ELSE 0 END) AS ready,
                     COALESCE(SUM(chunk_count), 0) AS chunks
-                FROM documents
-                """
+                FROM documents {where}
+                """,
+                params,
             ).fetchone()
 
             q_row = conn.execute(
-                """
+                f"""
                 SELECT
                     COUNT(*) AS total,
                     COALESCE(AVG(context_relevance), 0.0) AS avg_rel,
@@ -570,45 +723,50 @@ class SQLiteDatabase:
                     COALESCE(AVG(latency_ms), 0.0) AS avg_lat,
                     SUM(CASE WHEN feedback = 'up' THEN 1 ELSE 0 END) AS fb_up,
                     SUM(CASE WHEN feedback = 'down' THEN 1 ELSE 0 END) AS fb_down
-                FROM query_logs
-                """
+                FROM query_logs {where}
+                """,
+                params,
             ).fetchone()
 
-            agent_count = conn.execute("SELECT COUNT(*) AS c FROM agent_runs").fetchone()["c"]
-            report_count = conn.execute("SELECT COUNT(*) AS c FROM reports").fetchone()["c"]
+            agent_count = conn.execute(f"SELECT COUNT(*) AS c FROM agent_runs {where}", params).fetchone()["c"]
+            report_count = conn.execute(f"SELECT COUNT(*) AS c FROM reports {where}", params).fetchone()["c"]
 
             mode_rows = conn.execute(
-                "SELECT mode, COUNT(*) AS c FROM query_logs GROUP BY mode"
+                f"SELECT mode, COUNT(*) AS c FROM query_logs {where} GROUP BY mode",
+                params,
             ).fetchall()
 
             recent_queries = conn.execute(
-                """
+                f"""
                 SELECT id, query, mode, sufficient_context, retrieved_count,
                        context_relevance, answer_faithfulness, latency_ms,
                        feedback, created_at
-                FROM query_logs
+                FROM query_logs {where}
                 ORDER BY created_at DESC LIMIT 10
-                """
+                """,
+                params,
             ).fetchall()
 
             recent_runs = conn.execute(
-                """
+                f"""
                 SELECT task_id, task, task_type, status, total_latency_ms,
                        llm_used, created_at, completed_at
-                FROM agent_runs
+                FROM agent_runs {where}
                 ORDER BY created_at DESC LIMIT 8
-                """
+                """,
+                params,
             ).fetchall()
 
             daily_rows = conn.execute(
-                """
+                f"""
                 SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS queries,
                        COALESCE(AVG(context_relevance), 0.0) AS avg_relevance
-                FROM query_logs
+                FROM query_logs {where}
                 GROUP BY day
                 ORDER BY day ASC
                 LIMIT 14
-                """
+                """,
+                params,
             ).fetchall()
 
         return {
@@ -634,4 +792,51 @@ class SQLiteDatabase:
                 }
                 for r in daily_rows
             ],
+        }
+
+    # ---------- Privacy-Safe System Aggregates for Admin Dashboard ----------
+
+    def get_admin_system_stats(self) -> Dict[str, Any]:
+        """Aggregate operational metrics ONLY — never exposes private user document contents or chat text."""
+        with self.connect() as conn:
+            doc_row = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS total,
+                    SUM(CASE WHEN status = 'ready' THEN 1 ELSE 0 END) AS ready,
+                    SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                    COALESCE(SUM(chunk_count), 0) AS chunks
+                FROM documents
+                """
+            ).fetchone()
+            q_row = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS total,
+                    COALESCE(AVG(latency_ms), 0.0) AS avg_lat,
+                    COALESCE(AVG(context_relevance), 0.0) AS avg_rel
+                FROM query_logs
+                """
+            ).fetchone()
+            agent_rows = conn.execute(
+                "SELECT task_id, task_type, status, total_latency_ms, llm_used, created_at FROM agent_runs ORDER BY created_at DESC LIMIT 12"
+            ).fetchall()
+            agent_count = conn.execute("SELECT COUNT(*) AS c FROM agent_runs").fetchone()["c"]
+            report_count = conn.execute("SELECT COUNT(*) AS c FROM reports").fetchone()["c"]
+            err_rows = conn.execute(
+                "SELECT id, path, error_type, message, created_at FROM system_errors ORDER BY created_at DESC LIMIT 12"
+            ).fetchall()
+
+        return {
+            "documents_total": int(doc_row["total"] or 0),
+            "documents_ready": int(doc_row["ready"] or 0),
+            "documents_failed": int(doc_row["failed"] or 0),
+            "total_chunks": int(doc_row["chunks"] or 0),
+            "total_queries": int(q_row["total"] or 0),
+            "avg_query_latency_ms": round(float(q_row["avg_lat"] or 0.0), 1),
+            "avg_context_relevance": round(float(q_row["avg_rel"] or 0.0), 3),
+            "total_agent_runs": int(agent_count or 0),
+            "total_reports": int(report_count or 0),
+            "recent_agent_activity": [dict(r) for r in agent_rows],
+            "recent_errors": [dict(r) for r in err_rows],
         }

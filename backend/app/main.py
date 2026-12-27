@@ -1,4 +1,4 @@
-"""FastAPI application entry point for AgentVerse."""
+"""FastAPI application entry point for AgentVerse (Supabase Auth + RAG + Multi-Agent)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.deps import AppContainer, build_container
+from app.api.routes_admin import router as admin_router
 from app.api.routes_agents import router as agents_router
+from app.api.routes_auth import router as auth_router
 from app.api.routes_documents import router as documents_router
 from app.api.routes_rag import router as rag_router
 from app.api.routes_reports import router as reports_router
@@ -33,10 +35,10 @@ def create_app(
         if not hasattr(app.state, "container") or app.state.container is None:
             app.state.container = build_container(cfg)
         logger.info(
-            "AgentVerse API started (version=%s, gemini_configured=%s, embedding_model=%s)",
+            "AgentVerse API started (version=%s, supabase_configured=%s, gemini_configured=%s)",
             cfg.app_version,
+            app.state.container.auth_service.is_configured,
             app.state.container.llm.is_configured,
-            cfg.embedding_model,
         )
         yield
         logger.info("AgentVerse API shutting down.")
@@ -44,8 +46,8 @@ def create_app(
     app = FastAPI(
         title="AgentVerse API",
         description=(
-            "RAG-Powered Multi-Agent Autonomous AI System built with FastAPI, "
-            "LangGraph, LangChain, Sentence Transformers, ChromaDB, and Google Gemini."
+            "RAG-Powered Multi-Agent Autonomous AI System secured with Supabase Auth, "
+            "role-based access control, and strict per-user ChromaDB isolation."
         ),
         version=cfg.app_version,
         docs_url="/docs",
@@ -66,14 +68,23 @@ def create_app(
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
-        # Never expose sensitive document contents or stack secrets in error responses.
         logger.error("Unhandled error on %s %s: %s", request.method, request.url.path, exc.__class__.__name__)
+        try:
+            app.state.container.db.record_error(
+                path=request.url.path,
+                error_type=exc.__class__.__name__,
+                message="Unhandled server exception",
+            )
+        except Exception:
+            pass
         return JSONResponse(
             status_code=500,
             content={"detail": "An internal server error occurred. Please check server logs."},
         )
 
     app.include_router(system_router)
+    app.include_router(auth_router)
+    app.include_router(admin_router)
     app.include_router(documents_router)
     app.include_router(rag_router)
     app.include_router(agents_router)

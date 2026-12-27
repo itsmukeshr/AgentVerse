@@ -18,6 +18,7 @@ from app.services.document_service import DocumentService
 from app.services.evaluation_service import EvaluationService
 from app.services.llm_service import GeminiLLMService
 from app.services.report_service import ReportService
+from app.services.supabase_auth_service import SupabaseAuthService
 from app.vectorstore.chroma_store import ChromaVectorStore
 
 
@@ -29,6 +30,7 @@ class AppContainer:
     vectorstore: ChromaVectorStore
     retriever: RAGRetriever
     llm: GeminiLLMService
+    auth_service: SupabaseAuthService
     rag_pipeline: RAGPipeline
     document_service: DocumentService
     analysis_service: AnalysisService
@@ -41,6 +43,7 @@ class AppContainer:
         return {
             "gemini_configured": self.llm.is_configured,
             "gemini_model": self.settings.gemini_model,
+            "supabase_configured": self.auth_service.is_configured,
             "embedding_model": self.settings.embedding_model,
             "default_chunk_size": int(overrides.get("default_chunk_size", self.settings.default_chunk_size)),
             "default_chunk_overlap": int(overrides.get("default_chunk_overlap", self.settings.default_chunk_overlap)),
@@ -59,6 +62,7 @@ def build_container(
     settings: Settings,
     embedder: EmbeddingService | None = None,
     llm: GeminiLLMService | None = None,
+    auth_service: SupabaseAuthService | None = None,
 ) -> AppContainer:
     settings.ensure_directories()
     db = SQLiteDatabase(settings.sqlite_path)
@@ -66,6 +70,11 @@ def build_container(
     vectorstore = ChromaVectorStore(settings.chroma_dir, settings.chroma_collection_name)
     retriever = RAGRetriever(embedder=emb, vectorstore=vectorstore)
     gemini = llm or GeminiLLMService(api_key=settings.gemini_api_key, model=settings.gemini_model)
+    auth = auth_service or SupabaseAuthService(
+        supabase_url=settings.supabase_url,
+        secret_key=settings.supabase_secret_key,
+        publishable_key=settings.supabase_publishable_key,
+    )
     rag_pipeline = RAGPipeline(retriever=retriever, llm=gemini)
     document_service = DocumentService(settings=settings, db=db, embedder=emb, vectorstore=vectorstore)
     analysis_service = AnalysisService(db=db, vectorstore=vectorstore, llm=gemini)
@@ -83,6 +92,7 @@ def build_container(
         vectorstore=vectorstore,
         retriever=retriever,
         llm=gemini,
+        auth_service=auth,
         rag_pipeline=rag_pipeline,
         document_service=document_service,
         analysis_service=analysis_service,

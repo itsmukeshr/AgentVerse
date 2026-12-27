@@ -27,12 +27,18 @@ class AnalysisService:
         self.vectorstore = vectorstore
         self.llm = llm
 
-    def analyze_document(self, document_id: str, mode: str = "summary", num_items: int = 6) -> Dict[str, Any]:
-        doc = self.db.get_document(document_id)
+    def analyze_document(
+        self,
+        document_id: str,
+        mode: str = "summary",
+        num_items: int = 6,
+        user_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        doc = self.db.get_document(document_id, user_id=user_id)
         if not doc:
             raise FileNotFoundError("Document not found.")
 
-        chunks = self.vectorstore.get_document_chunks(document_id, limit=24)
+        chunks = self.vectorstore.get_document_chunks(document_id, user_id=user_id, limit=24)
         if not chunks:
             raise ValueError("No processed text chunks found for this document.")
 
@@ -91,7 +97,12 @@ class AnalysisService:
                 "warning": str(exc),
             }
 
-    def compare_documents(self, document_ids: List[str], focus: Optional[str] = None) -> Dict[str, Any]:
+    def compare_documents(
+        self,
+        document_ids: List[str],
+        focus: Optional[str] = None,
+        user_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         unique_ids = list(dict.fromkeys(document_ids))
         if len(unique_ids) < 2:
             raise ValueError("Select at least two documents to compare.")
@@ -101,11 +112,11 @@ class AnalysisService:
         per_doc_limit = max(3, 16 // len(unique_ids))
 
         for doc_id in unique_ids:
-            doc = self.db.get_document(doc_id)
+            doc = self.db.get_document(doc_id, user_id=user_id)
             if not doc:
                 raise FileNotFoundError(f"Document '{doc_id}' not found.")
             doc_names.append(doc["filename"])
-            chunks = self.vectorstore.get_document_chunks(doc_id, limit=per_doc_limit)
+            chunks = self.vectorstore.get_document_chunks(doc_id, user_id=user_id, limit=per_doc_limit)
             combined_chunks.extend(chunks)
 
         if not combined_chunks:

@@ -86,6 +86,7 @@ flowchart LR
 
 ## Technology Stack
 
+- **Authentication & Security**: **Supabase Auth** (Google OAuth + Email/Password + email verification + password reset), **Supabase PostgreSQL** (`profiles` table + Row Level Security), server-side FastAPI token verification, **RBAC (`USER` / `ADMIN` portals)**, and **strict per-user ChromaDB RAG isolation**
 - **AI & LLM**: Google Gemini API (`langchain-google-genai`), Hugging Face, Sentence Transformers (`all-MiniLM-L6-v2`)
 - **Agent & RAG Frameworks**: LangChain, LangGraph (`StateGraph`)
 - **Vector & Relational Storage**: ChromaDB (persistent vectors), SQLite (metadata, chat history, agent traces, reports, metrics)
@@ -192,6 +193,17 @@ Open `http://localhost:5173` in your browser. Vite proxies `/api` requests direc
 3. Open **Multi-Agent Workspace**, check **Generate Executive Report**, and run: *"Compare single-agent RAG vs multi-agent RAG."*
 4. Visit **Reports** to generate and download a formatted **PDF report**.
 5. Check **Evaluation** to see real-time context relevance, faithfulness, latency, and feedback metrics.
+
+---
+
+## Authentication, Google OAuth & Admin Setup
+
+AgentVerse v2.0 secures every user workspace, ChromaDB retrieval query, chat conversation, agent run, and PDF report using **Supabase Auth**, **Google OAuth**, **Email/Password verification (Resend SMTP)**, and **Role-Based Access Control (`USER` / `ADMIN`)**.
+
+- Complete step-by-step setup guide: **[docs/supabase-auth-setup.md](docs/supabase-auth-setup.md)**
+- PostgreSQL schema, triggers & RLS: **[supabase/migrations/001_agentverse_auth_schema.sql](supabase/migrations/001_agentverse_auth_schema.sql)**
+- First Admin provisioning script: **[supabase/seed_first_admin.sql](supabase/seed_first_admin.sql)**
+- Branded HTML email templates: `supabase/email-templates/`
 
 ---
 

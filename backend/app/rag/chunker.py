@@ -42,6 +42,7 @@ def chunk_pages(
     file_type: str,
     chunk_size: int = 800,
     chunk_overlap: int = 150,
+    user_id: str = "",
 ) -> tuple[List[TextChunk], int]:
     """Split extracted pages into overlapping chunks with rich metadata.
 
@@ -79,6 +80,7 @@ def chunk_pages(
 
             chunk_id = f"{document_id}_chunk_{global_idx}"
             meta: Dict[str, Any] = {
+                "user_id": str(user_id),
                 "document_id": document_id,
                 "filename": filename,
                 "file_type": file_type.lower().lstrip("."),
@@ -101,6 +103,7 @@ def chunk_pages(
                     chunk_id=f"{document_id}_chunk_0",
                     content=combined,
                     metadata={
+                        "user_id": str(user_id),
                         "document_id": document_id,
                         "filename": filename,
                         "file_type": file_type.lower().lstrip("."),

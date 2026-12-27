@@ -185,6 +185,7 @@ class ReportService:
         topic: str,
         document_ids: Optional[List[str]] = None,
         top_k: int = 8,
+        user_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         chunks = self.retriever.retrieve(
             query=topic,
@@ -192,6 +193,7 @@ class ReportService:
             document_ids=document_ids,
             score_threshold=0.10,
             enable_reranking=True,
+            user_id=user_id,
         )
         citations = build_citations(chunks)
         llm_used = False
@@ -254,6 +256,7 @@ class ReportService:
         record = self.db.insert_report(
             {
                 "id": report_id,
+                "user_id": str(user_id or ""),
                 "title": title,
                 "topic": topic,
                 "content_markdown": markdown_content,
@@ -265,8 +268,8 @@ class ReportService:
         )
         return record
 
-    def delete_report(self, report_id: str) -> bool:
-        existing = self.db.delete_report(report_id)
+    def delete_report(self, report_id: str, user_id: Optional[str] = None) -> bool:
+        existing = self.db.delete_report(report_id, user_id=user_id)
         if not existing:
             return False
         pdf_path = existing.get("pdf_path")

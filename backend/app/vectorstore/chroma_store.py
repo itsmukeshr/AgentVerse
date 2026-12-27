@@ -1,4 +1,4 @@
-"""Persistent ChromaDB wrapper supporting similarity search, filtering, and deletion."""
+"""Persistent ChromaDB wrapper with strict per-user_id metadata isolation."""
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ class ChromaVectorStore:
             path=str(self.persist_dir),
             settings=ChromaSettings(anonymized_telemetry=False, allow_reset=False),
         )
-        # Use cosine distance so 1.0 - distance maps cleanly to similarity in [0, 1] for normalized vectors.
         self._collection = self._client.get_or_create_collection(
             name=self.collection_name,
             metadata={"hnsw:space": "cosine"},
@@ -43,7 +42,6 @@ class ChromaVectorStore:
         if not (len(chunk_ids) == len(texts) == len(embeddings) == len(metadatas)):
             raise ValueError("chunk_ids, texts, embeddings, and metadatas must have equal length.")
 
-        # Chroma metadata values must be str, int, float, or bool.
         sanitized_meta = []
         for meta in metadatas:
             clean = {}
@@ -74,13 +72,16 @@ class ChromaVectorStore:
         top_k: int = 5,
         document_ids: Optional[List[str]] = None,
         metadata_filter: Optional[Dict[str, Any]] = None,
+        user_id: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
-        """Query ChromaDB and return chunks ordered by descending cosine similarity."""
+        """Query ChromaDB strictly scoped to user_id when provided."""
         total = self.count()
         if total == 0:
             return []
 
         where_clauses: List[Dict[str, Any]] = []
+        if user_id:
+            where_clauses.append({"user_id": str(user_id)})
         if document_ids:
             unique_ids = [d for d in dict.fromkeys(document_ids) if d]
             if len(unique_ids) == 1:
@@ -115,13 +116,16 @@ class ChromaVectorStore:
 
         results: List[Dict[str, Any]] = []
         for cid, content, meta, dist in zip(ids, docs, metas, distances):
-            # Cosine distance is in [0, 2]; convert to similarity clipped to [0, 1].
             similarity = max(0.0, min(1.0, 1.0 - float(dist)))
             metadata = meta or {}
+            # Defense in depth: verify user_id match explicitly in Python too.
+            if user_id and str(metadata.get("user_id", "")) != str(user_id):
+                continue
             results.append(
                 {
                     "chunk_id": cid,
                     "document_id": str(metadata.get("document_id", "")),
+                    "user_id": str(metadata.get("user_id", "")),
                     "filename": str(metadata.get("filename", "Unknown Document")),
                     "page_number": metadata.get("page_number"),
                     "chunk_index": int(metadata.get("chunk_index", 0)),
@@ -133,10 +137,20 @@ class ChromaVectorStore:
             )
         return results
 
-    def get_document_chunks(self, document_id: str, limit: int = 200) -> List[Dict[str, Any]]:
-        """Return ordered chunks belonging to a single document."""
+    def get_document_chunks(
+        self,
+        document_id: str,
+        user_id: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        """Return ordered chunks belonging to a single document owned by user_id."""
+        if user_id:
+            where: Dict[str, Any] = {"$and": [{"document_id": document_id}, {"user_id": str(user_id)}]}
+        else:
+            where = {"document_id": document_id}
+
         raw = self._collection.get(
-            where={"document_id": document_id},
+            where=where,
             include=["documents", "metadatas"],
             limit=limit,
         )
@@ -146,10 +160,13 @@ class ChromaVectorStore:
         chunks: List[Dict[str, Any]] = []
         for cid, content, meta in zip(ids, docs, metas):
             metadata = meta or {}
+            if user_id and str(metadata.get("user_id", "")) != str(user_id):
+                continue
             chunks.append(
                 {
                     "chunk_id": cid,
                     "document_id": str(metadata.get("document_id", document_id)),
+                    "user_id": str(metadata.get("user_id", "")),
                     "filename": str(metadata.get("filename", "Unknown Document")),
                     "page_number": metadata.get("page_number"),
                     "chunk_index": int(metadata.get("chunk_index", 0)),
@@ -162,9 +179,13 @@ class ChromaVectorStore:
         chunks.sort(key=lambda c: (c.get("page_number") or 0, c.get("chunk_index") or 0))
         return chunks
 
-    def delete_document(self, document_id: str) -> None:
+    def delete_document(self, document_id: str, user_id: Optional[str] = None) -> None:
         with self._lock:
-            self._collection.delete(where={"document_id": document_id})
+            if user_id:
+                where: Dict[str, Any] = {"$and": [{"document_id": document_id}, {"user_id": str(user_id)}]}
+            else:
+                where = {"document_id": document_id}
+            self._collection.delete(where=where)
 
     def count(self) -> int:
         try:

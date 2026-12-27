@@ -39,8 +39,9 @@ class DocumentService:
         data: bytes,
         chunk_size: Optional[int] = None,
         chunk_overlap: Optional[int] = None,
+        user_id: str = "",
     ) -> Dict[str, Any]:
-        """Validate, save, parse, chunk, embed, and store a document end-to-end."""
+        """Validate, save, parse, chunk, embed, and store a document scoped to user_id."""
         safe_name, ext = validate_file_upload(
             filename=filename,
             size_bytes=len(data),
@@ -59,6 +60,7 @@ class DocumentService:
         self.db.insert_document(
             {
                 "id": doc_id,
+                "user_id": str(user_id),
                 "filename": safe_name,
                 "stored_path": str(stored_path),
                 "file_type": file_type,
@@ -79,6 +81,7 @@ class DocumentService:
                 file_type=file_type,
                 chunk_size=eff_chunk_size,
                 chunk_overlap=eff_chunk_overlap,
+                user_id=str(user_id),
             )
             if not chunks:
                 raise ValueError(f"No meaningful text chunks could be created from '{safe_name}'.")
@@ -120,14 +123,14 @@ class DocumentService:
             logger.warning("Document ingestion failed id=%s error=%s", doc_id[:8], exc.__class__.__name__)
             raise
 
-    def delete_document(self, doc_id: str) -> bool:
+    def delete_document(self, doc_id: str, user_id: Optional[str] = None) -> bool:
         """Remove document record from SQLite, vectors from ChromaDB, and file from disk."""
-        record = self.db.delete_document(doc_id)
+        record = self.db.delete_document(doc_id, user_id=user_id)
         if not record:
             return False
 
         try:
-            self.vectorstore.delete_document(doc_id)
+            self.vectorstore.delete_document(doc_id, user_id=user_id)
         except Exception as exc:
             logger.warning("Failed deleting vectors for doc_id=%s: %s", doc_id[:8], exc)
 
@@ -141,18 +144,20 @@ class DocumentService:
                 logger.warning("Failed removing stored file for doc_id=%s: %s", doc_id[:8], exc)
         return True
 
-    def load_sample_documents(self) -> List[Dict[str, Any]]:
-        """Ingest bundled sample documents that are not already loaded by filename."""
+    def load_sample_documents(self, user_id: str = "") -> List[Dict[str, Any]]:
+        """Ingest bundled sample documents for user_id that are not already loaded."""
         sample_dir = self.settings.sample_docs_dir
         if not sample_dir.exists():
             return []
 
-        existing_names = {d["filename"] for d in self.db.list_documents() if d["status"] == "ready"}
+        existing_names = {
+            d["filename"] for d in self.db.list_documents(user_id=user_id) if d["status"] == "ready"
+        }
         ingested: List[Dict[str, Any]] = []
         for path in sorted(sample_dir.iterdir()):
             if path.is_file() and path.suffix.lower() in {".txt", ".md", ".pdf", ".docx"}:
                 if path.name in existing_names:
                     continue
-                doc = self.ingest_bytes(filename=path.name, data=path.read_bytes())
+                doc = self.ingest_bytes(filename=path.name, data=path.read_bytes(), user_id=user_id)
                 ingested.append(doc)
         return ingested

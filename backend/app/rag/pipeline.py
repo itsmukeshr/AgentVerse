@@ -111,6 +111,7 @@ class RAGPipeline:
         enable_reranking: bool = True,
         allow_general_knowledge: bool = False,
         history: Optional[List[Dict[str, str]]] = None,
+        user_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         started = time.perf_counter()
 
@@ -120,6 +121,7 @@ class RAGPipeline:
             document_ids=document_ids,
             score_threshold=score_threshold,
             enable_reranking=enable_reranking,
+            user_id=user_id,
         )
         citations = build_citations(chunks)
         context_relevance = compute_context_relevance(chunks)

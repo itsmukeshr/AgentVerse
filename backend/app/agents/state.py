@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, TypedDict
 class AgentState(TypedDict, total=False):
     # Input request
     task_id: str
+    user_id: Optional[str]
     task: str
     document_ids: Optional[List[str]]
     top_k: int
