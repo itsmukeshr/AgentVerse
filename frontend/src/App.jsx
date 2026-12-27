@@ -43,26 +43,27 @@ function PortalShell({ children, health }) {
   return <Layout health={health}>{children}</Layout>
 }
 
+function WelcomeRoute() {
+  const navigate = useNavigate()
+  const { isAuthenticated, isVerified, isAdmin, profile } = useAuth()
+  const handleDone = useCallback(() => {
+    if (!isAuthenticated) {
+      navigate('/login', { replace: true })
+    } else if (!isVerified) {
+      navigate('/verify-email', { replace: true })
+    } else {
+      navigate(isAdmin ? '/admin/dashboard' : '/user/dashboard', { replace: true })
+    }
+  }, [isAuthenticated, isVerified, isAdmin, navigate])
+
+  return <WelcomeSplash userName={profile?.full_name || ''} onDone={handleDone} />
+}
+
 function AppRoutes() {
   const [health, setHealth] = useState(null)
   const { profile } = useAuth()
   const location = useLocation()
-  const [showSplash, setShowSplash] = useState(() => {
-    try {
-      const seen = sessionStorage.getItem('av_intro_seen')
-      if (!seen) {
-        sessionStorage.setItem('av_intro_seen', '1')
-        return true
-      }
-      if (sessionStorage.getItem('av_show_welcome') === '1') {
-        sessionStorage.removeItem('av_show_welcome')
-        return true
-      }
-      return false
-    } catch {
-      return false
-    }
-  })
+  const [showSplash, setShowSplash] = useState(true)
 
   useEffect(() => {
     try {
@@ -87,7 +88,7 @@ function AppRoutes() {
 
   return (
     <>
-      {showSplash && (
+      {showSplash && location.pathname !== '/welcome' && (
         <WelcomeSplash
           userName={profile?.full_name || ''}
           onDone={() => setShowSplash(false)}
@@ -95,6 +96,7 @@ function AppRoutes() {
       )}
       <Routes>
       <Route path="/" element={<RootRedirect />} />
+      <Route path="/welcome" element={<WelcomeRoute />} />
 
       {/* Public Authentication Routes */}
       <Route path="/login" element={<LoginPage />} />
