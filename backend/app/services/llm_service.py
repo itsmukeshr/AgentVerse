@@ -17,7 +17,7 @@ class LLMUnavailableError(RuntimeError):
 class GeminiLLMService:
     """Thin, reliable wrapper around Google Gemini via langchain-google-genai."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.0-flash", temperature: float = 0.2) -> None:
+    def __init__(self, api_key: str, model: str = "gemini-3.5-flash-lite", temperature: float = 0.2) -> None:
         self.api_key = (api_key or "").strip()
         self.model = model
         self.temperature = temperature
