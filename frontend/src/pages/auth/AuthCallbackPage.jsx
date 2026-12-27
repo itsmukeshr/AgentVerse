@@ -6,7 +6,7 @@ import { LoadingSpinner } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 
 export default function AuthCallbackPage() {
-  const { loading, isAuthenticated, isVerified, profile, refreshProfile } = useAuth()
+  const { loading, isAuthenticated, isVerified, profile, authError, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const [statusError, setStatusError] = useState('')
   const [verifiedSuccess, setVerifiedSuccess] = useState(false)
@@ -34,7 +34,10 @@ export default function AuthCallbackPage() {
     const resolveDestination = async () => {
       const me = profile || (await refreshProfile())
       if (!me) {
-        setStatusError('Could not load your account profile. Please ensure the backend API is running and try signing in.')
+        setStatusError(
+          authError ||
+            'Could not load your account profile. Please ensure the backend API is running and try signing in.'
+        )
         return
       }
       setVerifiedSuccess(true)
@@ -47,7 +50,7 @@ export default function AuthCallbackPage() {
       }, 600)
     }
     resolveDestination()
-  }, [loading, isAuthenticated, isVerified, profile, refreshProfile, navigate])
+  }, [loading, isAuthenticated, isVerified, profile, authError, refreshProfile, navigate])
 
   return (
     <AuthShell
