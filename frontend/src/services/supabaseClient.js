@@ -25,3 +25,22 @@ export function getSafeRedirectUrl(path = '/auth/callback') {
   const normalized = path.startsWith('/') ? path : `/${path}`
   return `${origin}${normalized}`
 }
+
+/**
+ * Check Supabase public auth settings before redirecting to Google OAuth,
+ * preventing users from landing on Supabase's raw 400 JSON error page when
+ * the Google provider is not yet enabled in the Supabase Dashboard.
+ */
+export async function checkGoogleProviderEnabled() {
+  if (!isSupabaseConfigured) return false
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+      headers: { apikey: supabasePublishableKey },
+    })
+    if (!res.ok) return true // Fallback to normal OAuth flow if check cannot run
+    const data = await res.json()
+    return Boolean(data?.external?.google)
+  } catch {
+    return true
+  }
+}

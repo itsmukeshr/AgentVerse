@@ -1,5 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { getSafeRedirectUrl, isSupabaseConfigured, supabase } from '../services/supabaseClient'
+import {
+  checkGoogleProviderEnabled,
+  getSafeRedirectUrl,
+  isSupabaseConfigured,
+  supabase,
+} from '../services/supabaseClient'
 import { extractErrorMessage, getMe } from '../services/api'
 
 const AuthContext = createContext(null)
@@ -89,6 +94,12 @@ export function AuthProvider({ children }) {
 
   const signInWithGoogle = async () => {
     if (!supabase) throw new Error('Supabase is not configured. Check frontend/.env.')
+    const googleEnabled = await checkGoogleProviderEnabled()
+    if (!googleEnabled) {
+      throw new Error(
+        'Google Sign-In is not enabled in your Supabase project yet. Open Supabase Dashboard → Authentication → Providers → Google, enable it with your Google Cloud OAuth Client ID & Secret, and click Save. You can use Email & Password below in the meantime.'
+      )
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
