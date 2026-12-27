@@ -41,6 +41,15 @@ export default function AuthShell({ title, subtitle, children, footer }) {
         </div>
 
         {footer && <div className="text-center text-xs text-slate-400">{footer}</div>}
+
+        {/* Subtle Commercial Trust Strip */}
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2 text-[10.5px] font-medium text-slate-500">
+          <span>Private Vector Storage</span>
+          <span className="h-1 w-1 rounded-full bg-slate-700" />
+          <span>6 Autonomous AI Agents</span>
+          <span className="h-1 w-1 rounded-full bg-slate-700" />
+          <span>Verified Source Citations</span>
+        </div>
       </div>
     </div>
   )

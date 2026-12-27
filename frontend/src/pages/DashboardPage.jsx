@@ -3,7 +3,6 @@ import {
   Activity,
   ArrowRight,
   Bot,
-  ChevronRight,
   Database,
   FileBarChart2,
   Layers,
@@ -13,13 +12,18 @@ import {
   Upload,
 } from 'lucide-react'
 import { extractErrorMessage, getDashboardStats } from '../services/api'
+import { useAuth } from '../context/AuthContext'
 import { AgentVerseMark } from '../components/AgentVerseLogo'
 import { AlertBanner, LoadingSpinner, StatCard, StatusBadge } from '../components/ui'
 
 export default function DashboardPage({ health, onNavigate }) {
+  const { profile } = useAuth()
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  const firstName =
+    (profile?.full_name || profile?.email?.split('@')[0] || 'there').split(/\s+/)[0]
 
   useEffect(() => {
     let active = true
@@ -40,34 +44,34 @@ export default function DashboardPage({ health, onNavigate }) {
 
   return (
     <div className="space-y-6">
-      {/* Flagship Hero Banner */}
-      <div className="av-card av-grid-bg relative overflow-hidden border-slate-700/70 p-6 md:p-9">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-violet-600/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-10 h-72 w-72 rounded-full bg-cyan-500/18 blur-3xl" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-violet-400/60 to-transparent" />
+      {/* Showcase SaaS Hero Banner */}
+      <div className="av-card av-grid-bg relative overflow-hidden border-slate-700/60 p-7 md:p-10">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-violet-600/22 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-6 h-80 w-80 rounded-full bg-cyan-500/18 blur-3xl" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-violet-400/70 to-transparent" />
 
-        <div className="relative flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl space-y-4">
-            <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-cyan-300">
+            <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-1 text-[11px] font-semibold tracking-wide text-cyan-200">
               <Sparkles className="h-3.5 w-3.5" />
-              RAG-Powered · LangGraph Multi-Agent Platform
+              Welcome back, {firstName}
             </span>
-            <h1 className="av-gradient-text text-3xl font-extrabold tracking-tight md:text-4xl">
-              Autonomous Intelligence,
-              <br />
-              Grounded in Your Knowledge.
+            <h1 className="text-3xl font-extrabold leading-[1.12] tracking-tight text-white md:text-[42px]">
+              Turn Your Documents Into{' '}
+              <span className="bg-gradient-to-r from-violet-400 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
+                Verified Intelligence.
+              </span>
             </h1>
-            <p className="text-sm leading-relaxed text-slate-400">
-              Ingest PDF, DOCX, and TXT files into ChromaDB, embed with Hugging Face Sentence Transformers,
-              orchestrate six specialized LangGraph agents, verify every claim against source citations,
-              and export executive PDF reports.
+            <p className="max-w-xl text-sm leading-relaxed text-slate-300/90 md:text-[15px]">
+              Ask complex questions across your private files, collaborate with six specialized AI
+              agents that verify every citation, and generate executive-ready PDF reports in seconds.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <button onClick={() => onNavigate('knowledge')} className="av-btn-primary px-5 py-2.5">
-                <Upload className="h-4 w-4" /> Upload Documents
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button onClick={() => onNavigate('chat')} className="av-btn-primary px-5 py-2.5">
+                <MessageSquareText className="h-4 w-4" /> Start AI Chat
               </button>
-              <button onClick={() => onNavigate('chat')} className="av-btn-secondary px-5 py-2.5">
-                <MessageSquareText className="h-4 w-4 text-cyan-300" /> Open RAG Chat
+              <button onClick={() => onNavigate('knowledge')} className="av-btn-secondary px-5 py-2.5">
+                <Upload className="h-4 w-4 text-cyan-300" /> Upload Documents
               </button>
               <button onClick={() => onNavigate('agents')} className="av-btn-secondary px-4 py-2.5">
                 <Bot className="h-4 w-4 text-violet-300" /> Multi-Agent Studio
@@ -75,155 +79,133 @@ export default function DashboardPage({ health, onNavigate }) {
             </div>
           </div>
 
-          {/* Glowing Brand Centerpiece */}
-          <div className="hidden shrink-0 lg:flex lg:flex-col lg:items-center lg:gap-3">
+          {/* Glowing Brand Showcase */}
+          <div className="hidden shrink-0 lg:flex lg:flex-col lg:items-center lg:gap-4">
             <div className="relative">
-              <div className="pointer-events-none absolute -inset-6 rounded-full bg-gradient-to-tr from-violet-600/35 via-blue-500/20 to-cyan-400/30 blur-2xl" />
-              <AgentVerseMark size={126} animated className="relative drop-shadow-[0_12px_32px_rgba(6,182,212,0.28)]" />
-            </div>
-            <div className="flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-950/80 px-3 py-1 font-mono text-[10px] text-slate-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
-              6 Agents · ChromaDB · Gemini
+              <div className="pointer-events-none absolute -inset-8 rounded-full bg-gradient-to-tr from-violet-600/35 via-blue-500/20 to-cyan-400/30 blur-2xl" />
+              <AgentVerseMark
+                size={136}
+                animated
+                className="relative drop-shadow-[0_14px_34px_rgba(34,211,238,0.3)]"
+              />
             </div>
           </div>
         </div>
       </div>
 
-      {!health?.gemini_configured && (
-        <AlertBanner type="warning" title="Gemini API Key Not Configured">
-          Document ingestion, Sentence Transformers embeddings, ChromaDB vector search, and retrieval-only
-          inspection are fully active. Add{' '}
-          <code className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[11px] text-amber-200">
-            GEMINI_API_KEY
-          </code>{' '}
-          in <code className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[11px]">backend/.env</code>{' '}
-          and restart the backend to enable Gemini-synthesized answers, multi-agent reasoning, and claim verification.
-        </AlertBanner>
-      )}
-
       {error && (
-        <AlertBanner type="error" title="Dashboard Error">
+        <AlertBanner type="error" title="Could not load dashboard metrics">
           {error}
         </AlertBanner>
       )}
 
       {loading ? (
-        <LoadingSpinner label="Loading workspace metrics..." />
+        <LoadingSpinner label="Preparing your workspace..." />
       ) : (
         <>
-          {/* KPI Grid */}
+          {/* KPI Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               icon={Database}
-              label="Indexed Documents"
+              label="My Documents"
               value={stats?.ready_documents ?? 0}
-              subtitle={`${stats?.documents_count ?? 0} total uploaded`}
+              subtitle="Indexed & private to you"
               accent="violet"
             />
             <StatCard
               icon={Layers}
-              label="Vector Chunks"
+              label="Knowledge Chunks"
               value={stats?.total_chunks ?? 0}
-              subtitle="Stored in ChromaDB"
+              subtitle="Semantic vectors searchable"
               accent="blue"
             />
             <StatCard
               icon={MessageSquareText}
-              label="RAG Queries"
+              label="AI Queries"
               value={stats?.total_queries ?? 0}
               subtitle={`Avg relevance ${(stats?.avg_context_relevance ?? 0).toFixed(2)}`}
               accent="cyan"
             />
             <StatCard
               icon={Bot}
-              label="Multi-Agent Runs"
+              label="Agent Runs"
               value={stats?.total_agent_runs ?? 0}
-              subtitle={`${stats?.total_reports ?? 0} PDF reports generated`}
+              subtitle={`${stats?.total_reports ?? 0} reports exported`}
               accent="emerald"
             />
           </div>
 
-          {/* Pipeline Overview + Quick Actions */}
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-            <div className="av-card p-6 lg:col-span-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-white">End-to-End RAG Architecture</h2>
-                  <p className="text-[11px] text-slate-400">
-                    Every agent queries the same verified vector knowledge base
-                  </p>
-                </div>
-                <StatusBadge status={health?.chromadb_status || 'unknown'} />
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {[
-                  ['01', 'Ingest', 'PDF / DOCX / TXT / MD', 'Validated & cleaned', 'text-violet-300 border-violet-500/25'],
-                  ['02', 'Chunk', 'Recursive Splitter', 'Overlap + safety scan', 'text-indigo-300 border-indigo-500/25'],
-                  ['03', 'Embed', 'Sentence Transformers', 'all-MiniLM-L6-v2', 'text-blue-300 border-blue-500/25'],
-                  ['04', 'Index', 'ChromaDB Persistent', 'Cosine vector space', 'text-cyan-300 border-cyan-500/25'],
-                  ['05', 'Orchestrate', 'LangGraph StateGraph', '6 specialized agents', 'text-teal-300 border-teal-500/25'],
-                  ['06', 'Verify', 'Citation Auditor', 'Bounded retry loop', 'text-emerald-300 border-emerald-500/25'],
-                ].map(([num, step, tech, desc, accent]) => (
-                  <div
-                    key={num}
-                    className={`rounded-2xl border bg-[#070b16]/80 p-3.5 transition duration-200 hover:-translate-y-0.5 hover:bg-slate-900/80 ${accent}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] font-semibold opacity-80">{num}</span>
-                      <ChevronRight className="h-3.5 w-3.5 opacity-40" />
+          {/* Signature Capabilities Showcase */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              {
+                page: 'knowledge',
+                icon: Database,
+                title: 'Private Knowledge Base',
+                desc: 'Upload PDF, DOCX, and TXT files into your isolated vector workspace.',
+                gradient: 'from-violet-500/20 via-violet-500/5 to-transparent border-violet-500/25',
+                iconCls: 'text-violet-300 bg-violet-500/15 border-violet-500/30',
+              },
+              {
+                page: 'chat',
+                icon: MessageSquareText,
+                title: 'Cited RAG Chat',
+                desc: 'Get direct answers backed by exact filenames, page numbers, and snippets.',
+                gradient: 'from-cyan-500/20 via-cyan-500/5 to-transparent border-cyan-500/25',
+                iconCls: 'text-cyan-300 bg-cyan-500/15 border-cyan-500/30',
+              },
+              {
+                page: 'agents',
+                icon: Bot,
+                title: 'Multi-Agent Research',
+                desc: 'Route, research, compare, generate, and fact-check autonomously.',
+                gradient: 'from-blue-500/20 via-blue-500/5 to-transparent border-blue-500/25',
+                iconCls: 'text-blue-300 bg-blue-500/15 border-blue-500/30',
+              },
+              {
+                page: 'reports',
+                icon: FileBarChart2,
+                title: 'Executive PDF Reports',
+                desc: 'Compile structured findings and export polished PDF briefs in one click.',
+                gradient: 'from-emerald-500/20 via-emerald-500/5 to-transparent border-emerald-500/25',
+                iconCls: 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
+              },
+            ].map((item) => {
+              const Icon = item.icon
+              return (
+                <button
+                  key={item.page}
+                  onClick={() => onNavigate(item.page)}
+                  className={`group flex flex-col justify-between rounded-2xl border bg-gradient-to-b p-5 text-left backdrop-blur-md transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 ${item.gradient}`}
+                >
+                  <div>
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${item.iconCls}`}>
+                      <Icon className="h-5 w-5" />
                     </div>
-                    <div className="mt-1.5 text-xs font-bold text-white">{step}</div>
-                    <div className="mt-0.5 text-[11px] font-medium opacity-90">{tech}</div>
-                    <div className="mt-1 text-[10.5px] text-slate-500">{desc}</div>
+                    <h3 className="mt-4 text-sm font-bold text-white">{item.title}</h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{item.desc}</p>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="av-card flex flex-col justify-between p-6">
-              <div>
-                <h2 className="text-sm font-semibold text-white">Launch Workflows</h2>
-                <p className="text-[11px] text-slate-400">Jump straight into an AI studio</p>
-                <div className="mt-4 space-y-2.5">
-                  {[
-                    ['agents', Bot, 'Multi-Agent Research', 'Router → Research → Verify', 'text-violet-300 bg-violet-500/15 border-violet-500/25'],
-                    ['analysis', Activity, 'Document Analysis', 'Summaries, topics & Q&A', 'text-cyan-300 bg-cyan-500/15 border-cyan-500/25'],
-                    ['reports', FileBarChart2, 'PDF Report Studio', 'Executive brief + citations', 'text-blue-300 bg-blue-500/15 border-blue-500/25'],
-                    ['evaluation', ShieldCheck, 'Evaluation Metrics', 'Relevance & faithfulness', 'text-emerald-300 bg-emerald-500/15 border-emerald-500/25'],
-                  ].map(([page, Icon, title, sub, cls]) => (
-                    <button
-                      key={page}
-                      onClick={() => onNavigate(page)}
-                      className="group flex w-full items-center justify-between rounded-2xl border border-slate-800/90 bg-[#070b16]/75 p-3 text-left transition hover:border-violet-500/40 hover:bg-slate-900/80"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${cls}`}>
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-white">{title}</div>
-                          <div className="text-[11px] text-slate-400">{sub}</div>
-                        </div>
-                      </div>
-                      <ArrowRight className="h-3.5 w-3.5 text-slate-500 transition group-hover:translate-x-0.5 group-hover:text-cyan-300" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
+                  <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 transition group-hover:translate-x-0.5">
+                    Explore <ArrowRight className="h-3.5 w-3.5" />
+                  </div>
+                </button>
+              )
+            })}
           </div>
 
-          {/* Recent Activity */}
+          {/* Recent Activity Row */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <div className="av-card p-6">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-white">Recent RAG Queries</h2>
+                <div className="flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-cyan-400" />
+                  <h2 className="text-sm font-semibold text-white">Recent Questions</h2>
+                </div>
                 <button
                   onClick={() => onNavigate('evaluation')}
-                  className="text-xs font-medium text-cyan-400 transition hover:text-cyan-300 hover:underline"
+                  className="text-xs font-medium text-cyan-400 hover:text-cyan-300 hover:underline"
                 >
-                  View all metrics
+                  View insights
                 </button>
               </div>
               {stats?.recent_queries?.length ? (
@@ -231,33 +213,37 @@ export default function DashboardPage({ health, onNavigate }) {
                   {stats.recent_queries.slice(0, 5).map((q) => (
                     <div
                       key={q.id}
-                      className="rounded-xl border border-slate-800/80 bg-[#070b16]/70 p-3.5 transition hover:border-slate-700"
+                      className="rounded-xl border border-slate-800/80 bg-[#070b16]/75 p-3.5 transition hover:border-slate-700"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <p className="truncate text-xs font-medium text-slate-100">{q.query}</p>
                         <StatusBadge status={q.mode} />
                       </div>
                       <div className="mt-2 flex flex-wrap gap-3 font-mono text-[10.5px] text-slate-400">
-                        <span>{q.retrieved_count} chunks</span>
-                        <span className="text-cyan-300/90">rel {Number(q.context_relevance).toFixed(2)}</span>
-                        <span>{Number(q.latency_ms).toFixed(0)} ms</span>
+                        <span>{q.retrieved_count} sources</span>
+                        <span className="text-cyan-300/90">
+                          relevance {Number(q.context_relevance).toFixed(2)}
+                        </span>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-800 bg-[#070b16]/40 px-4 py-8 text-center text-xs text-slate-500">
-                  No queries yet. Upload a document and ask your first question in RAG Chat.
+                <div className="rounded-xl border border-dashed border-slate-800 bg-[#070b16]/40 px-4 py-10 text-center text-xs text-slate-500">
+                  No questions yet. Upload a document and start chatting in AI Chat.
                 </div>
               )}
             </div>
 
             <div className="av-card p-6">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-white">Recent Multi-Agent Runs</h2>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-violet-400" />
+                  <h2 className="text-sm font-semibold text-white">Recent Research Runs</h2>
+                </div>
                 <button
                   onClick={() => onNavigate('agents')}
-                  className="text-xs font-medium text-cyan-400 transition hover:text-cyan-300 hover:underline"
+                  className="text-xs font-medium text-cyan-400 hover:text-cyan-300 hover:underline"
                 >
                   Open studio
                 </button>
@@ -267,7 +253,7 @@ export default function DashboardPage({ health, onNavigate }) {
                   {stats.recent_agent_runs.slice(0, 5).map((r) => (
                     <div
                       key={r.task_id}
-                      className="rounded-xl border border-slate-800/80 bg-[#070b16]/70 p-3.5 transition hover:border-slate-700"
+                      className="rounded-xl border border-slate-800/80 bg-[#070b16]/75 p-3.5 transition hover:border-slate-700"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <p className="truncate text-xs font-medium text-slate-100">{r.task}</p>
@@ -275,14 +261,14 @@ export default function DashboardPage({ health, onNavigate }) {
                       </div>
                       <div className="mt-2 flex gap-3 font-mono text-[10.5px] text-slate-400">
                         <span className="capitalize text-violet-300/90">{r.task_type}</span>
-                        <span>{Number(r.total_latency_ms).toFixed(0)} ms</span>
+                        <span>{(Number(r.total_latency_ms) / 1000).toFixed(1)}s</span>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-800 bg-[#070b16]/40 px-4 py-8 text-center text-xs text-slate-500">
-                  No agent runs yet. Submit a complex research task in Multi-Agent Studio.
+                <div className="rounded-xl border border-dashed border-slate-800 bg-[#070b16]/40 px-4 py-10 text-center text-xs text-slate-500">
+                  No research runs yet. Submit your first task in Multi-Agent Studio.
                 </div>
               )}
             </div>
