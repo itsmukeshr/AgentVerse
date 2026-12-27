@@ -50,7 +50,11 @@
 }
 
 .av-card-interactive {
-  @apply av-card hover:border-violet-500/40 hover:bg-[#0f162c]/90 hover:shadow-glow;
+  @apply av-card hover:border-violet-500/40 hover:bg-[#0f162c]/90;
+}
+
+.av-card-interactive:hover {
+  box-shadow: 0 0 40px -12px rgba(139, 92, 246, 0.45);
 }
 
 .av-btn-primary {
