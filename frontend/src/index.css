@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #070a12;
+    color: #e2e8f0;
+  }
+
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b0f1a;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #243047;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+  }
+}
+
+.av-card {
+  @apply rounded-2xl border border-slate-800/80 bg-[#0e1320]/90 backdrop-blur-sm;
+}
+
+.av-btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-cyan-500 px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-violet-900/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.av-btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.av-input {
+  @apply w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20;
+}
+
+.av-markdown h1 {
+  @apply mt-4 mb-2 text-xl font-bold text-white;
+}
+.av-markdown h2 {
+  @apply mt-4 mb-2 border-b border-slate-800 pb-1 text-base font-semibold text-cyan-300;
+}
+.av-markdown h3 {
+  @apply mt-3 mb-1.5 text-sm font-semibold text-violet-300;
+}
+.av-markdown p {
+  @apply my-2 text-sm leading-relaxed text-slate-200;
+}
+.av-markdown ul {
+  @apply my-2 list-disc space-y-1 pl-5 text-sm text-slate-200;
+}
+.av-markdown ol {
+  @apply my-2 list-decimal space-y-1 pl-5 text-sm text-slate-200;
+}
+.av-markdown blockquote {
+  @apply my-2 rounded-r-lg border-l-2 border-cyan-500/70 bg-slate-900/70 px-3 py-2 text-xs text-slate-300;
+}
+.av-markdown code {
+  @apply rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-xs text-cyan-300;
+}
+.av-markdown pre {
+  @apply my-2 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs text-slate-200;
+}
+.av-markdown pre code {
+  @apply bg-transparent p-0 text-slate-200;
+}
+.av-markdown table {
+  @apply my-3 w-full border-collapse text-left text-xs;
+}
+.av-markdown th {
+  @apply border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-cyan-300;
+}
+.av-markdown td {
+  @apply border border-slate-800 px-3 py-2 text-slate-300;
+}
+.av-markdown strong {
+  @apply font-semibold text-white;
+}

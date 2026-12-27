@@ -1,0 +1,21 @@
+Multi-Agent AI Systems Overview
+
+1. Why Multi-Agent Orchestration Matters
+Single-prompt LLM pipelines struggle with complex workflows that combine retrieval, comparative analysis, drafting, fact-checking, and formatted reporting. Multi-agent architectures decompose a complex task into focused specialist roles coordinated through a shared state graph. Each agent carries clear instructions, inputs, outputs, and failure handling.
+
+2. Orchestration with LangGraph StateGraph
+LangGraph models agent collaboration as a directed graph over a shared TypedDict state object. Nodes represent individual agents or tools, while edges define control flow. Unlike rigid linear chains, LangGraph supports conditional routing based on task classification and bounded cyclic loops for iterative self-correction.
+
+3. Specialized Roles in AgentVerse
+- Router Agent: Interprets the user request, classifies it as qa, summary, comparison, research, or report, and determines which downstream agents should run.
+- Research Agent: Executes semantic retrieval against the shared ChromaDB knowledge base, extracts concrete facts with source numbers, and flags evidence gaps.
+- Analysis Agent: Synthesizes multi-document evidence, highlights agreements and contradictions, compares architectures or findings, and produces structured insights.
+- Generation Agent: Drafts clear, source-cited answers from the research and analysis notes. When invoked on a retry loop, it explicitly incorporates Verification Agent feedback.
+- Verification Agent: Audits every factual claim and [Source N] citation against the retrieved passages. If an answer is unsupported, it routes execution back to the Generation Agent up to a configurable max_retries cap to prevent infinite loops.
+- Report Agent: Transforms verified findings into an executive-ready Markdown report suitable for PDF export.
+
+4. Reliability and Observability
+Production multi-agent systems must log per-agent execution traces including status, latency, summary, and errors. Deterministic bounds checking on citations complements LLM-based fact-checking. When an external LLM API key is missing or rate-limited, agents must degrade transparently rather than returning fabricated output.
+
+5. Comparison: Single-Agent RAG vs. Multi-Agent RAG
+Single-Agent RAG achieves lower latency (typically one retrieval plus one LLM call) and suits direct factual questions. Multi-Agent RAG adds orchestration overhead and extra LLM calls, making it best suited for cross-document comparisons, deep research, automated verification loops, and structured report generation where accuracy and auditability outweigh minimal latency.

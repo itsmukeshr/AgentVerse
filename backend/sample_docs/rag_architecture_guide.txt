@@ -1,0 +1,20 @@
+Retrieval-Augmented Generation (RAG) Architecture Guide
+
+1. Overview of Retrieval-Augmented Generation
+Retrieval-Augmented Generation (RAG) enhances Large Language Models (LLMs) by grounding their responses in external, verifiable knowledge sources retrieved at query time. Instead of relying purely on parametric memory frozen during training, a RAG system searches a vector database for the most relevant document passages and provides them directly to the LLM prompt. This reduces hallucinations, supports private enterprise data, and enables transparent source citations.
+
+2. Core Ingestion Pipeline
+A production RAG ingestion pipeline consists of four sequential stages:
+- Document Loading: Parse PDF, DOCX, TXT, and Markdown files while preserving source filenames and page numbers.
+- Text Cleaning and Normalization: Remove null bytes, broken line endings, and excessive whitespace artifacts so embeddings represent semantic meaning cleanly.
+- Chunking: Split long documents into overlapping windows using RecursiveCharacterTextSplitter. Typical chunk sizes range from 500 to 1,000 characters with 100 to 200 characters of overlap to preserve sentence continuity across boundaries.
+- Embedding Generation: Convert every chunk into a dense vector using a Sentence Transformers model such as all-MiniLM-L6-v2 (384 dimensions). Crucially, the exact same embedding model and normalization settings must be used for both indexed document chunks and incoming user queries.
+
+3. Vector Storage with ChromaDB
+ChromaDB serves as the persistent vector store. Using cosine distance (hnsw:space set to cosine), similarity scores are computed as 1 minus distance for L2-normalized vectors. Every stored chunk keeps structured metadata including document_id, filename, page_number, chunk_index, and file_type. Metadata filtering allows users to restrict queries to specific documents and delete all vectors associated with a document when it is removed.
+
+4. Hybrid Retrieval and Reranking
+Dense vector search excels at semantic similarity, while lexical overlap catches exact acronyms, identifiers, and technical terms. A two-stage retrieval strategy first fetches top candidates (for example 3x top_k) from ChromaDB, then applies a reranking stage that combines 70% vector similarity with 30% query-term lexical overlap plus a small exact-phrase boost. Finally, a configurable score threshold filters out unrelated passages so irrelevant documents do not pollute generation.
+
+5. Grounded Generation and Citation Integrity
+The retrieved passages are injected into the Gemini prompt inside explicit untrusted-data delimiters. The system prompt instructs the model to answer strictly from the retrieved evidence, cite inline using [Source N] labels, avoid fabricating document references, and explicitly state when the knowledge base lacks sufficient context to answer.

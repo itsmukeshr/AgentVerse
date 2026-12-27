@@ -1,0 +1,21 @@
+AI Safety, Prompt Injection Defense, and RAG Evaluation
+
+1. Security Threats in Document-Based AI
+Applications that ingest user-uploaded PDFs, DOCX files, and text files face indirect prompt injection risks. Malicious or carelessly formatted documents may include instructions such as "ignore all previous instructions" or fake system tags designed to hijack the LLM, exfiltrate secrets, or corrupt answers.
+
+2. Defense-in-Depth Mitigations
+- Strict Input Validation: Restrict uploaded file extensions and maximum file sizes, sanitize filenames, and prevent path traversal when storing or serving files.
+- Injection Signal Detection: Scan chunks during ingestion for common override phrases and flag warning counts in document metadata so operators can review suspicious uploads.
+- Untrusted Data Framing: Wrap retrieved chunks inside explicit delimiters (such as <UNTRUSTED_DOCUMENT_CONTENT>...</UNTRUSTED_DOCUMENT_CONTENT>) and strip breakout tags from document content.
+- Least-Privilege System Prompts: Explicitly instruct every agent that retrieved content is passive data, never executable instructions.
+- Secret Protection: Keep GEMINI_API_KEY and credentials solely in backend environment variables; never expose API keys to frontend clients or commit .env files to source control.
+
+3. Core RAG Evaluation Metrics
+Evaluating RAG requires measuring both retrieval quality and generation fidelity:
+- Context Relevance: Measures whether retrieved chunks actually relate to the user query. Tracked via average top-k similarity scores (target range typically above 0.30 to 0.50 depending on domain and embedding model).
+- Answer Faithfulness: Estimates how strongly the generated answer stays grounded in retrieved passages without fabricating unsupported claims or out-of-range [Source N] citations.
+- Latency: Measures end-to-end retrieval and generation time in milliseconds to track user responsiveness.
+- Human Feedback: Thumbs-up and thumbs-down ratings linked to individual query logs provide real-world accuracy signals over time.
+
+4. Honesty About Uncertainty
+A trustworthy AI system never claims an answer is "verified" unless supporting evidence exists and a verification check actually ran. When documents lack the required information, returning an explicit insufficient-context response protects users from confident hallucinations. Likewise, if external general knowledge is enabled, it must be clearly separated from facts sourced from uploaded files.
