@@ -1,0 +1,17 @@
+# ============================================================================
+# AgentVerse Full Local / Container Dependencies
+# Includes PyTorch + Hugging Face Sentence Transformers + Persistent ChromaDB
+# Use on local dev, Docker, Render, Railway, or Fly.io:
+#   pip install -r requirements-local.txt
+# ============================================================================
+
+-r requirements.txt
+
+# Local Vector Database & Neural Embeddings
+chromadb>=1.0.0,<2.0.0
+sentence-transformers>=3.3.1,<6.0.0
+huggingface-hub>=0.26.0,<2.0.0
+
+# Testing
+pytest>=8.3.4,<9.0.0
+pytest-asyncio>=0.24.0,<1.0.0
