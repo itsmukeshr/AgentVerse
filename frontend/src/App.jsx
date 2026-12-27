@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
+import WelcomeSplash from './components/WelcomeSplash'
 import { getHealth } from './services/api'
 
 // Auth Pages
@@ -44,6 +45,35 @@ function PortalShell({ children, health }) {
 
 function AppRoutes() {
   const [health, setHealth] = useState(null)
+  const { profile } = useAuth()
+  const location = useLocation()
+  const [showSplash, setShowSplash] = useState(() => {
+    try {
+      const seen = sessionStorage.getItem('av_intro_seen')
+      if (!seen) {
+        sessionStorage.setItem('av_intro_seen', '1')
+        return true
+      }
+      if (sessionStorage.getItem('av_show_welcome') === '1') {
+        sessionStorage.removeItem('av_show_welcome')
+        return true
+      }
+      return false
+    } catch {
+      return false
+    }
+  })
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('av_show_welcome') === '1') {
+        sessionStorage.removeItem('av_show_welcome')
+        setShowSplash(true)
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [location.pathname])
 
   const refreshHealth = useCallback(() => {
     getHealth()
@@ -56,7 +86,14 @@ function AppRoutes() {
   }, [refreshHealth])
 
   return (
-    <Routes>
+    <>
+      {showSplash && (
+        <WelcomeSplash
+          userName={profile?.full_name || ''}
+          onDone={() => setShowSplash(false)}
+        />
+      )}
+      <Routes>
       <Route path="/" element={<RootRedirect />} />
 
       {/* Public Authentication Routes */}
@@ -162,7 +199,8 @@ function AppRoutes() {
       />
 
       <Route path="*" element={<RootRedirect />} />
-    </Routes>
+      </Routes>
+    </>
   )
 }
 

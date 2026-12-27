@@ -120,14 +120,11 @@ export default function AgentVerseLogo({ size = 38, showTagline = true, animated
         <AgentVerseMark size={size} animated={animated} className="relative" />
       </div>
       <div className="leading-none">
-        <div className="flex items-baseline gap-0.5 text-[17px] font-bold tracking-tight">
-          <span className="text-white">Agent</span>
-          <span className="bg-gradient-to-r from-violet-400 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
-            Verse
-          </span>
+        <div className="av-brand-title text-[19px] font-extrabold tracking-tight">
+          AgentVerse
         </div>
         {showTagline && (
-          <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-cyan-400/85">
+          <div className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-cyan-400/85">
             RAG · Multi-Agent AI
           </div>
         )}

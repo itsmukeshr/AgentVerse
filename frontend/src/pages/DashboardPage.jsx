@@ -58,9 +58,7 @@ export default function DashboardPage({ health, onNavigate }) {
             </span>
             <h1 className="text-3xl font-extrabold leading-[1.12] tracking-tight text-white md:text-[42px]">
               Turn Your Documents Into{' '}
-              <span className="bg-gradient-to-r from-violet-400 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
-                Verified Intelligence.
-              </span>
+              <span className="av-brand-title">Verified Intelligence.</span>
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-slate-300/90 md:text-[15px]">
               Ask complex questions across your private files, collaborate with six specialized AI
@@ -176,7 +174,7 @@ export default function DashboardPage({ health, onNavigate }) {
                 <button
                   key={item.page}
                   onClick={() => onNavigate(item.page)}
-                  className={`group flex flex-col justify-between rounded-2xl border bg-gradient-to-b p-5 text-left backdrop-blur-md transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 ${item.gradient}`}
+                  className={`av-tab-pop group flex flex-col justify-between rounded-2xl border bg-gradient-to-b p-5 text-left backdrop-blur-md ${item.gradient}`}
                 >
                   <div>
                     <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${item.iconCls}`}>

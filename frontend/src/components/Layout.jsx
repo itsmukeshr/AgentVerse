@@ -141,10 +141,10 @@ export default function Layout({ children }) {
                       navigate(item.path)
                       setMobileOpen(false)
                     }}
-                    className={`group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-medium transition duration-150 ${
+                    className={`av-tab-pop group relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[13px] font-medium ${
                       active
-                        ? 'bg-gradient-to-r from-violet-600/22 via-blue-600/14 to-cyan-500/8 text-white shadow-sm ring-1 ring-violet-500/30'
-                        : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-100'
+                        ? 'bg-gradient-to-r from-violet-600/24 via-blue-600/15 to-cyan-500/10 text-white shadow-sm ring-1 ring-violet-500/35'
+                        : 'text-slate-400 hover:bg-slate-800/60 hover:text-white'
                     }`}
                   >
                     {active && (
@@ -186,7 +186,7 @@ export default function Layout({ children }) {
             </div>
             <button
               onClick={handleLogout}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+              className="av-tab-pop mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/70 py-1.5 text-[11px] font-medium text-slate-300 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
             >
               <LogOut className="h-3.5 w-3.5" /> Sign Out
             </button>
@@ -238,14 +238,14 @@ export default function Layout({ children }) {
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => navigate('/user/knowledge')}
-              className="hidden items-center gap-1.5 rounded-xl border border-slate-700/75 bg-slate-900/70 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-500/40 hover:bg-slate-800/90 hover:text-white sm:inline-flex"
+              className="av-tab-pop hidden items-center gap-1.5 rounded-xl border border-slate-700/75 bg-slate-900/70 px-3.5 py-2 text-xs font-medium text-slate-200 hover:border-cyan-500/45 hover:bg-slate-800/90 hover:text-white sm:inline-flex"
             >
               <Upload className="h-3.5 w-3.5 text-cyan-400" />
               Upload Docs
             </button>
             <button
               onClick={() => navigate('/user/agents')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-cyan-500 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-violet-900/30 ring-1 ring-white/15 transition hover:brightness-110"
+              className="av-tab-pop inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 via-blue-600 to-cyan-500 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-violet-900/30 ring-1 ring-white/15 hover:brightness-110"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">New Research</span>
@@ -253,7 +253,7 @@ export default function Layout({ children }) {
             {profile && (
               <button
                 onClick={() => navigate('/user/settings')}
-                className="ml-1 hidden rounded-full transition hover:scale-105 md:inline-flex"
+                className="av-tab-pop ml-1 hidden rounded-full md:inline-flex"
                 title={profile.full_name || profile.email}
               >
                 <UserAvatar profile={profile} size="sm" />

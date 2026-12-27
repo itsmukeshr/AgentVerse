@@ -16,13 +16,13 @@ export default function AuthShell({ title, subtitle, children, footer }) {
             <div className="pointer-events-none absolute -inset-3 rounded-3xl bg-gradient-to-tr from-violet-600/35 via-blue-500/25 to-cyan-400/30 blur-xl" />
             <AgentVerseMark size={58} className="relative" />
           </div>
-          <div className="text-xl font-extrabold tracking-tight">
-            <span className="text-white">Agent</span>
-            <span className="bg-gradient-to-r from-violet-400 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
-              Verse
-            </span>
+          <div className="av-brand-title text-3xl font-extrabold tracking-tight">
+            AgentVerse
           </div>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">{title}</h1>
+          <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-cyan-400/80">
+            RAG-Powered Multi-Agent AI
+          </div>
+          <h1 className="mt-4 text-xl font-bold tracking-tight text-white">{title}</h1>
           {subtitle && <p className="mt-1 text-xs leading-relaxed text-slate-400">{subtitle}</p>}
         </div>
 

@@ -44,6 +44,7 @@ export default function LoginPage() {
         navigate('/verify-email', { state: { email: email.trim().toLowerCase() } })
         return
       }
+      sessionStorage.setItem('av_show_welcome', '1')
       if (res.profile?.role === 'ADMIN') {
         navigate('/admin/dashboard', { replace: true })
       } else {
@@ -83,7 +84,7 @@ export default function LoginPage() {
           type="button"
           onClick={handleGoogle}
           disabled={googleLoading || loading || !configured}
-          className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-700/90 bg-white/95 px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="av-tab-pop flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-700/90 bg-white/95 px-4 py-2.5 text-sm font-semibold text-slate-900 shadow-sm hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           {googleLoading ? <Loader2 className="h-4 w-4 animate-spin text-slate-700" /> : <GoogleIcon />}
           Continue with Google

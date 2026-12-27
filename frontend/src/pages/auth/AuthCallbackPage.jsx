@@ -41,13 +41,14 @@ export default function AuthCallbackPage() {
         return
       }
       setVerifiedSuccess(true)
+      sessionStorage.setItem('av_show_welcome', '1')
       setTimeout(() => {
         if (me.role === 'ADMIN') {
           navigate('/admin/dashboard', { replace: true })
         } else {
           navigate('/user/dashboard', { replace: true })
         }
-      }, 600)
+      }, 450)
     }
     resolveDestination()
   }, [loading, isAuthenticated, isVerified, profile, authError, refreshProfile, navigate])
