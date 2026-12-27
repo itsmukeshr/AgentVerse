@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import List
@@ -69,7 +70,12 @@ class Settings(BaseSettings):
     @property
     def data_path(self) -> Path:
         p = Path(self.data_dir)
-        return p if p.is_absolute() else BACKEND_ROOT / p
+        if p.is_absolute():
+            return p
+        # Vercel serverless filesystem is read-only outside /tmp.
+        if os.environ.get("VERCEL") == "1":
+            return Path("/tmp") / "agentverse_data"
+        return BACKEND_ROOT / p
 
     @property
     def uploads_dir(self) -> Path:
