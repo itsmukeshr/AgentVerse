@@ -22,8 +22,9 @@ export const supabase = isSupabaseConfigured
 
 export function getSafeRedirectUrl(path = '/auth/callback') {
   const origin = window.location.origin
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '')
   const normalized = path.startsWith('/') ? path : `/${path}`
-  return `${origin}${normalized}`
+  return `${origin}${base}${normalized}`
 }
 
 /**
