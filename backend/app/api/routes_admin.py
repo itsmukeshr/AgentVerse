@@ -33,7 +33,7 @@ def admin_overview(
         try:
             profiles = container.auth_service.list_profiles()
         except Exception as exc:
-            raise HTTPException(status_code=502, detail=f"Failed loading Supabase profiles: {exc.__class__.__name__}") from exc
+            raise HTTPException(status_code=502, detail=str(exc) or f"Failed loading Supabase profiles: {exc.__class__.__name__}") from exc
 
     total_users = len(profiles)
     verified_users = sum(1 for p in profiles if p.get("email_verified"))
@@ -71,7 +71,7 @@ def list_users(
     try:
         profiles = container.auth_service.list_profiles()
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Failed fetching users: {exc.__class__.__name__}") from exc
+        raise HTTPException(status_code=502, detail=str(exc) or f"Failed fetching users: {exc.__class__.__name__}") from exc
     return {"users": profiles, "total": len(profiles)}
 
 

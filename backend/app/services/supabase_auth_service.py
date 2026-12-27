@@ -243,6 +243,11 @@ class SupabaseAuthService:
                 params={"select": "*", "order": "created_at.desc"},
                 headers=self._admin_headers(),
             )
+            if res.status_code == 404:
+                raise RuntimeError(
+                    "Supabase 'public.profiles' table not found. Run "
+                    "supabase/migrations/001_agentverse_auth_schema.sql in Supabase SQL Editor."
+                )
             res.raise_for_status()
             return res.json()
 
@@ -287,6 +292,11 @@ class SupabaseAuthService:
                 headers=self._admin_headers(prefer="return=representation"),
                 json={"full_name": clean_name},
             )
+            if res.status_code == 404:
+                raise ValueError(
+                    "Supabase 'public.profiles' table not found. Run "
+                    "supabase/migrations/001_agentverse_auth_schema.sql in Supabase SQL Editor."
+                )
             res.raise_for_status()
             rows = res.json()
             return rows[0] if rows else None
