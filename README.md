@@ -1,4 +1,8 @@
-# AgentVerse — RAG-Powered Multi-Agent Autonomous AI System
+<p align="center">
+  <img src="docs/assets/agentverse-logo.svg" alt="AgentVerse Logo" width="104" height="104" />
+</p>
+
+<h1 align="center">AgentVerse — RAG-Powered Multi-Agent Autonomous AI System</h1>
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)

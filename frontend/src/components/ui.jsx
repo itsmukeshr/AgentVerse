@@ -2,28 +2,28 @@ import { AlertTriangle, CheckCircle2, Info, Loader2, ShieldAlert } from 'lucide-
 
 export function StatusBadge({ status, label }) {
   const styles = {
-    ready: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    completed: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    verified: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    rag_verified: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    connected: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    processing: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-    running: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-    retried: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    partially_supported: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    rag_limited: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    retrieval_only: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-    unverified_no_llm: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-    insufficient_context: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-    unsupported: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-    failed: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-    error: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    ready: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30 shadow-[0_0_12px_-4px_rgba(16,185,129,0.5)]',
+    completed: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30',
+    verified: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30 shadow-[0_0_12px_-4px_rgba(16,185,129,0.5)]',
+    rag_verified: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30',
+    connected: 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30',
+    processing: 'bg-blue-500/12 text-blue-300 border-blue-500/30',
+    running: 'bg-blue-500/12 text-blue-300 border-blue-500/30',
+    retried: 'bg-amber-500/12 text-amber-300 border-amber-500/30',
+    partially_supported: 'bg-amber-500/12 text-amber-300 border-amber-500/30',
+    rag_limited: 'bg-amber-500/12 text-amber-300 border-amber-500/30',
+    retrieval_only: 'bg-cyan-500/12 text-cyan-300 border-cyan-500/30',
+    unverified_no_llm: 'bg-cyan-500/12 text-cyan-300 border-cyan-500/30',
+    insufficient_context: 'bg-amber-500/12 text-amber-300 border-amber-500/30',
+    unsupported: 'bg-rose-500/12 text-rose-300 border-rose-500/30',
+    failed: 'bg-rose-500/12 text-rose-300 border-rose-500/30',
+    error: 'bg-rose-500/12 text-rose-300 border-rose-500/30',
     skipped: 'bg-slate-700/40 text-slate-400 border-slate-600/40',
   }
   const text = label || (status || 'unknown').replaceAll('_', ' ')
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold capitalize tracking-wide ${
         styles[status] || 'bg-slate-800 text-slate-300 border-slate-700'
       }`}
     >
@@ -41,11 +41,11 @@ export function AlertBanner({ type = 'info', title, children }) {
   }
   const Icon = map[type]?.icon || Info
   return (
-    <div className={`flex gap-3 rounded-xl border p-3.5 text-sm ${map[type]?.cls || map.info.cls}`}>
+    <div className={`flex gap-3 rounded-2xl border p-4 text-sm backdrop-blur-sm ${map[type]?.cls || map.info.cls}`}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">
-        {title && <div className="font-semibold">{title}</div>}
-        <div className="text-xs leading-relaxed opacity-90">{children}</div>
+        {title && <div className="text-xs font-semibold tracking-wide">{title}</div>}
+        <div className="mt-0.5 text-xs leading-relaxed opacity-90">{children}</div>
       </div>
     </div>
   )
@@ -53,45 +53,64 @@ export function AlertBanner({ type = 'info', title, children }) {
 
 export function LoadingSpinner({ label = 'Loading...' }) {
   return (
-    <div className="flex items-center justify-center gap-2.5 py-10 text-sm text-slate-400">
-      <Loader2 className="h-5 w-5 animate-spin text-violet-400" />
-      <span>{label}</span>
+    <div className="flex flex-col items-center justify-center gap-3 py-14 text-sm text-slate-400">
+      <div className="relative flex h-10 w-10 items-center justify-center">
+        <div className="absolute inset-0 rounded-full bg-violet-500/20 blur-md" />
+        <Loader2 className="relative h-6 w-6 animate-spin text-cyan-400" />
+      </div>
+      <span className="text-xs font-medium tracking-wide">{label}</span>
     </div>
   )
 }
 
 export function EmptyState({ icon: Icon, title, description, action }) {
   return (
-    <div className="av-card flex flex-col items-center justify-center px-6 py-12 text-center">
+    <div className="av-card av-grid-bg flex flex-col items-center justify-center px-6 py-14 text-center">
       {Icon && (
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-700/80 bg-slate-900/90 text-cyan-400">
+        <div className="relative mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-600/20 via-blue-600/15 to-cyan-500/15 text-cyan-300 shadow-glow">
           <Icon className="h-6 w-6" />
         </div>
       )}
       <h3 className="text-sm font-semibold text-white">{title}</h3>
-      <p className="mt-1 max-w-md text-xs text-slate-400">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
+      <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
 
 export function StatCard({ icon: Icon, label, value, subtitle, accent = 'violet' }) {
   const accents = {
-    violet: 'from-violet-500/20 to-violet-500/5 text-violet-300 border-violet-500/25',
-    blue: 'from-blue-500/20 to-blue-500/5 text-blue-300 border-blue-500/25',
-    cyan: 'from-cyan-500/20 to-cyan-500/5 text-cyan-300 border-cyan-500/25',
-    emerald: 'from-emerald-500/20 to-emerald-500/5 text-emerald-300 border-emerald-500/25',
+    violet: {
+      box: 'from-violet-500/25 to-violet-600/5 text-violet-300 border-violet-500/30',
+      bar: 'from-violet-500 via-fuchsia-400 to-transparent',
+    },
+    blue: {
+      box: 'from-blue-500/25 to-blue-600/5 text-blue-300 border-blue-500/30',
+      bar: 'from-blue-500 via-indigo-400 to-transparent',
+    },
+    cyan: {
+      box: 'from-cyan-500/25 to-cyan-600/5 text-cyan-300 border-cyan-500/30',
+      bar: 'from-cyan-400 via-sky-400 to-transparent',
+    },
+    emerald: {
+      box: 'from-emerald-500/25 to-emerald-600/5 text-emerald-300 border-emerald-500/30',
+      bar: 'from-emerald-400 via-teal-400 to-transparent',
+    },
   }
+  const style = accents[accent] || accents.violet
   return (
-    <div className="av-card p-4 transition hover:border-slate-700">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs font-medium text-slate-400">{label}</p>
-          <p className="mt-1.5 text-2xl font-bold tracking-tight text-white">{value}</p>
-          {subtitle && <p className="mt-1 text-[11px] text-slate-500">{subtitle}</p>}
+    <div className="av-card group relative overflow-hidden p-5 hover:border-slate-700/90">
+      <div className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r opacity-75 ${style.bar}`} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</p>
+          <p className="mt-2 font-mono text-2xl font-bold tracking-tight text-white">{value}</p>
+          {subtitle && <p className="mt-1.5 text-[11px] text-slate-400">{subtitle}</p>}
         </div>
         {Icon && (
-          <div className={`flex h-10 w-10 items-center justify-center rounded-xl border bg-gradient-to-br ${accents[accent] || accents.violet}`}>
+          <div
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-gradient-to-br transition group-hover:scale-105 ${style.box}`}
+          >
             <Icon className="h-5 w-5" />
           </div>
         )}
