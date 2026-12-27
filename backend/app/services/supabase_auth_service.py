@@ -62,7 +62,32 @@ class SupabaseAuthService:
             and self.secret_key != "sb_secret_your_key_here"
         )
 
+    def _reload_env_if_missing(self) -> None:
+        """Hot-reload backend/.env if credentials were added after server startup."""
+        if self.is_configured:
+            return
+        try:
+            from dotenv import dotenv_values
+            from app.config import BACKEND_ROOT
+
+            env_path = BACKEND_ROOT / ".env"
+            if not env_path.exists():
+                return
+            vals = dotenv_values(str(env_path))
+            url = str(vals.get("SUPABASE_URL") or "").strip().rstrip("/")
+            secret = str(vals.get("SUPABASE_SECRET_KEY") or "").strip()
+            pub = str(vals.get("SUPABASE_PUBLISHABLE_KEY") or "").strip()
+            if url:
+                self.supabase_url = url
+            if secret:
+                self.secret_key = secret
+            if pub:
+                self.publishable_key = pub
+        except Exception:
+            pass
+
     def _ensure_configured(self) -> None:
+        self._reload_env_if_missing()
         if not self.is_configured:
             raise AuthConfigError(
                 "Supabase backend credentials are not configured. Set SUPABASE_URL and "
